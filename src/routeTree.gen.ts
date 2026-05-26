@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedMotosRouteImport } from './routes/_authenticated/motos'
 import { Route as AuthenticatedLocatariosRouteImport } from './routes/_authenticated/locatarios'
+import { Route as AuthenticatedContratosRouteImport } from './routes/_authenticated/contratos'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -39,15 +40,22 @@ const AuthenticatedLocatariosRoute = AuthenticatedLocatariosRouteImport.update({
   path: '/locatarios',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedContratosRoute = AuthenticatedContratosRouteImport.update({
+  id: '/contratos',
+  path: '/contratos',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/login': typeof LoginRoute
+  '/contratos': typeof AuthenticatedContratosRoute
   '/locatarios': typeof AuthenticatedLocatariosRoute
   '/motos': typeof AuthenticatedMotosRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/contratos': typeof AuthenticatedContratosRoute
   '/locatarios': typeof AuthenticatedLocatariosRoute
   '/motos': typeof AuthenticatedMotosRoute
   '/': typeof AuthenticatedIndexRoute
@@ -56,19 +64,21 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authenticated/contratos': typeof AuthenticatedContratosRoute
   '/_authenticated/locatarios': typeof AuthenticatedLocatariosRoute
   '/_authenticated/motos': typeof AuthenticatedMotosRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/locatarios' | '/motos'
+  fullPaths: '/' | '/login' | '/contratos' | '/locatarios' | '/motos'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/locatarios' | '/motos' | '/'
+  to: '/login' | '/contratos' | '/locatarios' | '/motos' | '/'
   id:
     | '__root__'
     | '/_authenticated'
     | '/login'
+    | '/_authenticated/contratos'
     | '/_authenticated/locatarios'
     | '/_authenticated/motos'
     | '/_authenticated/'
@@ -116,16 +126,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLocatariosRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/contratos': {
+      id: '/_authenticated/contratos'
+      path: '/contratos'
+      fullPath: '/contratos'
+      preLoaderRoute: typeof AuthenticatedContratosRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedContratosRoute: typeof AuthenticatedContratosRoute
   AuthenticatedLocatariosRoute: typeof AuthenticatedLocatariosRoute
   AuthenticatedMotosRoute: typeof AuthenticatedMotosRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedContratosRoute: AuthenticatedContratosRoute,
   AuthenticatedLocatariosRoute: AuthenticatedLocatariosRoute,
   AuthenticatedMotosRoute: AuthenticatedMotosRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,

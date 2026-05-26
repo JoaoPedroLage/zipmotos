@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Bike,
   Users,
+  FileText,
   LogOut,
   Menu,
   X,
@@ -36,6 +37,7 @@ const NAV = [
   { to: "/", label: "Painel", icon: LayoutDashboard },
   { to: "/motos", label: "Motos", icon: Bike },
   { to: "/locatarios", label: "Locatários", icon: Users },
+  { to: "/contratos", label: "Contratos", icon: FileText },
 ] as const;
 
 function AppShell() {
