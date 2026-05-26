@@ -194,12 +194,25 @@ export async function generateContratoPDF(contratoId: string) {
       continue;
     }
 
-    const wrapped = doc.splitTextToSize(line, contentW);
-    for (const w of wrapped) {
-      ensureSpace(lineH);
-      doc.text(w, marginX, y);
-      y += lineH;
-    }
+    // Body line with optional **bold** segments
+    const renderBoldLine = (text: string) => {
+      const wrapped = doc.splitTextToSize(text, contentW);
+      for (const w of wrapped) {
+        ensureSpace(lineH);
+        const segments = w.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
+        let x = marginX;
+        for (const seg of segments) {
+          const isBold = seg.startsWith("**") && seg.endsWith("**");
+          const txt = isBold ? seg.slice(2, -2) : seg;
+          doc.setFont("helvetica", isBold ? "bold" : "normal");
+          doc.text(txt, x, y);
+          x += doc.getTextWidth(txt);
+        }
+        doc.setFont("helvetica", "normal");
+        y += lineH;
+      }
+    };
+    renderBoldLine(line);
   }
 
   // 4. Anexo I — fotos
