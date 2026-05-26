@@ -597,7 +597,7 @@ export function NovaVistoriaDialog({
 
 // ---------------- Detalhes ----------------
 
-function VistoriaDetailDialog({
+export function VistoriaDetailDialog({
   id,
   onOpenChange,
 }: {

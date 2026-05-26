@@ -8,10 +8,13 @@ import {
   ClipboardCheck,
   User,
   Trash2,
+  Eye,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert, Tables } from "@/integrations/supabase/types";
+import { generateContratoPDF } from "@/lib/contrato-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { NovoContratoDialog } from "./contratos";
-import { NovaVistoriaDialog } from "./vistorias";
+import { NovaVistoriaDialog, VistoriaDetailDialog } from "./vistorias";
 
 export const Route = createFileRoute("/_authenticated/locatarios_/$id")({
   component: LocatarioDetailPage,
@@ -418,6 +421,22 @@ function ContratosTab({ locatarioId }: { locatarioId: string }) {
                   <Button
                     size="sm"
                     variant="outline"
+                    onClick={async () => {
+                      try {
+                        await generateContratoPDF(c.id);
+                      } catch (e) {
+                        toast.error(
+                          e instanceof Error ? e.message : "Erro ao gerar PDF",
+                        );
+                      }
+                    }}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Ver contrato
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() => setVistoriaPara(c.id)}
                   >
                     <ClipboardCheck className="mr-1.5 h-3.5 w-3.5" />
@@ -466,6 +485,7 @@ function ContratosTab({ locatarioId }: { locatarioId: string }) {
 
 function VistoriasTab({ locatarioId }: { locatarioId: string }) {
   const [vistoriaPara, setVistoriaPara] = useState<string | null>(null);
+  const [verVistoria, setVerVistoria] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["locatario-vistorias", locatarioId],
@@ -520,6 +540,7 @@ function VistoriasTab({ locatarioId }: { locatarioId: string }) {
                 <th className="px-4 py-2 text-left">Moto</th>
                 <th className="px-4 py-2 text-left">KM</th>
                 <th className="px-4 py-2 text-left">Combustível</th>
+                <th className="px-4 py-2 w-10" />
               </tr>
             </thead>
             <tbody>
@@ -539,6 +560,16 @@ function VistoriasTab({ locatarioId }: { locatarioId: string }) {
                   </td>
                   <td className="px-4 py-2">{v.km ?? "—"}</td>
                   <td className="px-4 py-2">{v.nivel_combustivel ?? "—"}</td>
+                  <td className="px-2 py-2 text-right">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setVerVistoria(v.id)}
+                      aria-label="Ver vistoria"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -550,6 +581,10 @@ function VistoriasTab({ locatarioId }: { locatarioId: string }) {
         open={!!vistoriaPara}
         onOpenChange={(o) => !o && setVistoriaPara(null)}
         defaultContratoId={vistoriaPara ?? undefined}
+      />
+      <VistoriaDetailDialog
+        id={verVistoria}
+        onOpenChange={(o) => !o && setVerVistoria(null)}
       />
     </div>
   );
