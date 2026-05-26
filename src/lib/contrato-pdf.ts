@@ -68,11 +68,18 @@ export async function generateContratoPDF(contratoId: string) {
   }
 
   // 2. Substitute placeholders
+  const today = new Date().toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
   const map: Record<string, string> = {
     "locador.cnpj": locador?.cnpj ?? "____",
+    "locador.cidade": locador?.cidade ?? "____",
     "locador.endereco": [locador?.endereco, locador?.cidade, locador?.uf]
       .filter(Boolean)
       .join(", ") || "____",
+    "contrato.data_atual": today,
     "locatario.nome": contrato.locatario?.nome ?? "____",
     "locatario.cpf": contrato.locatario?.cpf ?? "____",
     "locatario.rg": contrato.locatario?.rg ?? "____",
