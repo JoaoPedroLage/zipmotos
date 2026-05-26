@@ -151,6 +151,9 @@ function LocatariosPage() {
                   </td>
                   <td className="px-4 py-2">{l.telefone ?? "—"}</td>
                   <td className="px-4 py-2 text-right">
+                    <Button variant="ghost" size="icon" onClick={() => setPagamentos(l)} title="Pagamentos">
+                      <Wallet className="h-4 w-4" />
+                    </Button>
                     <Button variant="ghost" size="icon" onClick={() => setToDelete(l)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
