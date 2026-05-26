@@ -130,6 +130,9 @@ function MotosPage() {
                     <Badge variant="outline">{STATUS_LABEL[m.status] ?? m.status}</Badge>
                   </td>
                   <td className="px-4 py-2 text-right">
+                    <Button variant="ghost" size="icon" onClick={() => setPagamentosMoto(m)} title="Pagamentos">
+                      <Wallet className="h-4 w-4" />
+                    </Button>
                     <Button variant="ghost" size="icon" onClick={() => setEditing(m)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
