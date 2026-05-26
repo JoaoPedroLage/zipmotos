@@ -61,12 +61,6 @@ const AuthenticatedConfiguracoesRoute =
   } as any)
 const AuthenticatedLocatariosIdRoute =
   AuthenticatedLocatariosIdRouteImport.update({
-    id: '/locatarios/$id',
-    path: '/locatarios/$id',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedLocatariosIdRoute =
-  AuthenticatedLocatariosIdRouteImport.update({
     id: '/$id',
     path: '/$id',
     getParentRoute: () => AuthenticatedLocatariosRoute,
