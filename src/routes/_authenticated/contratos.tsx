@@ -279,17 +279,19 @@ const diffDays = (a: string, b: string) =>
       86400000,
   );
 
-function NovoContratoDialog({
+export function NovoContratoDialog({
   open,
   onClose,
+  defaultLocatarioId,
 }: {
   open: boolean;
   onClose: () => void;
+  defaultLocatarioId?: string;
 }) {
   const qc = useQueryClient();
   const [form, setForm] = useState<FormState>(() => ({
     moto_id: "",
-    locatario_id: "",
+    locatario_id: defaultLocatarioId ?? "",
     data_inicio: todayISO(),
     data_fim: addDaysISO(todayISO(), 7 * 12), // 12 semanas
     valor_semanal: "",
@@ -302,7 +304,7 @@ function NovoContratoDialog({
       const start = todayISO();
       setForm({
         moto_id: "",
-        locatario_id: "",
+        locatario_id: defaultLocatarioId ?? "",
         data_inicio: start,
         data_fim: addDaysISO(start, 7 * 12),
         valor_semanal: "",
@@ -310,7 +312,7 @@ function NovoContratoDialog({
         observacoes: "",
       });
     }
-  }, [open]);
+  }, [open, defaultLocatarioId]);
 
   const { data: motos } = useQuery({
     queryKey: ["motos", "disponiveis"],
