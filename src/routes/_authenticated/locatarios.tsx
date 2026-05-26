@@ -41,6 +41,7 @@ function LocatariosPage() {
   const [editing, setEditing] = useState<Locatario | null>(null);
   const [creating, setCreating] = useState(false);
   const [toDelete, setToDelete] = useState<Locatario | null>(null);
+  const [pagamentos, setPagamentos] = useState<Locatario | null>(null);
   const [search, setSearch] = useState("");
 
   const { data, isLoading, error } = useQuery({
