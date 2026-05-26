@@ -175,10 +175,8 @@ function MotosPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <PagamentosMotoDialog
-        moto={pagamentosMoto}
-        onClose={() => setPagamentosMoto(null)}
-      />
+
+
     </div>
   );
 }
