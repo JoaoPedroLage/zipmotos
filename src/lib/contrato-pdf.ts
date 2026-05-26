@@ -166,17 +166,25 @@ export async function generateContratoPDF(contratoId: string) {
 
     if (isTitle) {
       ensureSpace(lineH * 2);
+      const isSubtitle = line === "ZIPMOTOS";
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(13);
+      if (isSubtitle) {
+        doc.setFontSize(10);
+        doc.setTextColor(232, 115, 12); // orange brand
+      } else {
+        doc.setFontSize(14);
+        doc.setTextColor(20, 20, 20);
+      }
       const wrapped = doc.splitTextToSize(line, contentW);
       for (const w of wrapped) {
         ensureSpace(16);
         doc.text(w, pageW / 2, y, { align: "center" });
-        y += 16;
+        y += isSubtitle ? 14 : 18;
       }
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      y += 4;
+      doc.setTextColor(0, 0, 0);
+      y += isSubtitle ? 6 : 4;
       continue;
     }
 
