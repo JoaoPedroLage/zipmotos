@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   XCircle,
   Trash2,
+  Download,
 } from "lucide-react";
+import { generateContratoPDF } from "@/lib/contrato-pdf";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, TablesInsert } from "@/integrations/supabase/types";
