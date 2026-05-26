@@ -434,14 +434,6 @@ function ContratosTab({ locatarioId }: { locatarioId: string }) {
                     <Download className="mr-1.5 h-3.5 w-3.5" />
                     Ver contrato
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setVistoriaPara(c.id)}
-                  >
-                    <ClipboardCheck className="mr-1.5 h-3.5 w-3.5" />
-                    Nova vistoria
-                  </Button>
                 </div>
               </div>
 
