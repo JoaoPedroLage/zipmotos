@@ -421,6 +421,22 @@ function ContratosTab({ locatarioId }: { locatarioId: string }) {
                   <Button
                     size="sm"
                     variant="outline"
+                    onClick={async () => {
+                      try {
+                        await generateContratoPDF(c.id);
+                      } catch (e) {
+                        toast.error(
+                          e instanceof Error ? e.message : "Erro ao gerar PDF",
+                        );
+                      }
+                    }}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    Ver contrato
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() => setVistoriaPara(c.id)}
                   >
                     <ClipboardCheck className="mr-1.5 h-3.5 w-3.5" />
