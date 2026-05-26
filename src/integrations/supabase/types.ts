@@ -14,7 +14,330 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      cobrancas: {
+        Row: {
+          contrato_id: string
+          created_at: string | null
+          data_pagamento: string | null
+          data_vencimento: string
+          id: string
+          status: string
+          valor: number
+        }
+        Insert: {
+          contrato_id: string
+          created_at?: string | null
+          data_pagamento?: string | null
+          data_vencimento: string
+          id?: string
+          status?: string
+          valor: number
+        }
+        Update: {
+          contrato_id?: string
+          created_at?: string | null
+          data_pagamento?: string | null
+          data_vencimento?: string
+          id?: string
+          status?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cobrancas_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "contratos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contratos: {
+        Row: {
+          caucao: number | null
+          created_at: string | null
+          data_fim: string
+          data_inicio: string
+          id: string
+          locatario_id: string
+          moto_id: string
+          observacoes: string | null
+          status: string
+          valor_semanal: number
+        }
+        Insert: {
+          caucao?: number | null
+          created_at?: string | null
+          data_fim: string
+          data_inicio: string
+          id?: string
+          locatario_id: string
+          moto_id: string
+          observacoes?: string | null
+          status?: string
+          valor_semanal: number
+        }
+        Update: {
+          caucao?: number | null
+          created_at?: string | null
+          data_fim?: string
+          data_inicio?: string
+          id?: string
+          locatario_id?: string
+          moto_id?: string
+          observacoes?: string | null
+          status?: string
+          valor_semanal?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contratos_locatario_id_fkey"
+            columns: ["locatario_id"]
+            isOneToOne: false
+            referencedRelation: "locatarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contratos_moto_id_fkey"
+            columns: ["moto_id"]
+            isOneToOne: false
+            referencedRelation: "motos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      locatarios: {
+        Row: {
+          cnh_categoria: string | null
+          cnh_numero: string | null
+          cnh_validade: string | null
+          cpf: string
+          created_at: string | null
+          email: string | null
+          endereco: string | null
+          id: string
+          nome: string
+          rg: string | null
+          telefone: string | null
+        }
+        Insert: {
+          cnh_categoria?: string | null
+          cnh_numero?: string | null
+          cnh_validade?: string | null
+          cpf: string
+          created_at?: string | null
+          email?: string | null
+          endereco?: string | null
+          id?: string
+          nome: string
+          rg?: string | null
+          telefone?: string | null
+        }
+        Update: {
+          cnh_categoria?: string | null
+          cnh_numero?: string | null
+          cnh_validade?: string | null
+          cpf?: string
+          created_at?: string | null
+          email?: string | null
+          endereco?: string | null
+          id?: string
+          nome?: string
+          rg?: string | null
+          telefone?: string | null
+        }
+        Relationships: []
+      }
+      motos: {
+        Row: {
+          ano: number | null
+          chassi: string | null
+          created_at: string | null
+          id: string
+          km_atual: number | null
+          marca_modelo: string
+          placa: string
+          renavam: string | null
+          status: string
+        }
+        Insert: {
+          ano?: number | null
+          chassi?: string | null
+          created_at?: string | null
+          id?: string
+          km_atual?: number | null
+          marca_modelo: string
+          placa: string
+          renavam?: string | null
+          status?: string
+        }
+        Update: {
+          ano?: number | null
+          chassi?: string | null
+          created_at?: string | null
+          id?: string
+          km_atual?: number | null
+          marca_modelo?: string
+          placa?: string
+          renavam?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      ocorrencias: {
+        Row: {
+          contrato_id: string | null
+          created_at: string | null
+          data: string
+          descricao: string | null
+          id: string
+          moto_id: string
+          resolvida: boolean | null
+          responsavel: string | null
+          tipo: string
+          valor: number | null
+        }
+        Insert: {
+          contrato_id?: string | null
+          created_at?: string | null
+          data?: string
+          descricao?: string | null
+          id?: string
+          moto_id: string
+          resolvida?: boolean | null
+          responsavel?: string | null
+          tipo: string
+          valor?: number | null
+        }
+        Update: {
+          contrato_id?: string | null
+          created_at?: string | null
+          data?: string
+          descricao?: string | null
+          id?: string
+          moto_id?: string
+          resolvida?: boolean | null
+          responsavel?: string | null
+          tipo?: string
+          valor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ocorrencias_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "contratos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ocorrencias_moto_id_fkey"
+            columns: ["moto_id"]
+            isOneToOne: false
+            referencedRelation: "motos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vistoria_fotos: {
+        Row: {
+          created_at: string | null
+          id: string
+          legenda: string | null
+          storage_path: string
+          vistoria_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          legenda?: string | null
+          storage_path: string
+          vistoria_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          legenda?: string | null
+          storage_path?: string
+          vistoria_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vistoria_fotos_vistoria_id_fkey"
+            columns: ["vistoria_id"]
+            isOneToOne: false
+            referencedRelation: "vistorias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vistorias: {
+        Row: {
+          banco_ok: boolean | null
+          carenagem_ok: boolean | null
+          checklist_notas: string | null
+          ciencia_locatario: boolean | null
+          contrato_id: string
+          created_at: string | null
+          data: string
+          farol_ok: boolean | null
+          freios_ok: boolean | null
+          id: string
+          km: number | null
+          nivel_combustivel: string | null
+          observacoes: string | null
+          painel_ok: boolean | null
+          pneus_ok: boolean | null
+          retrovisores_ok: boolean | null
+          tipo: string
+        }
+        Insert: {
+          banco_ok?: boolean | null
+          carenagem_ok?: boolean | null
+          checklist_notas?: string | null
+          ciencia_locatario?: boolean | null
+          contrato_id: string
+          created_at?: string | null
+          data?: string
+          farol_ok?: boolean | null
+          freios_ok?: boolean | null
+          id?: string
+          km?: number | null
+          nivel_combustivel?: string | null
+          observacoes?: string | null
+          painel_ok?: boolean | null
+          pneus_ok?: boolean | null
+          retrovisores_ok?: boolean | null
+          tipo: string
+        }
+        Update: {
+          banco_ok?: boolean | null
+          carenagem_ok?: boolean | null
+          checklist_notas?: string | null
+          ciencia_locatario?: boolean | null
+          contrato_id?: string
+          created_at?: string | null
+          data?: string
+          farol_ok?: boolean | null
+          freios_ok?: boolean | null
+          id?: string
+          km?: number | null
+          nivel_combustivel?: string | null
+          observacoes?: string | null
+          painel_ok?: boolean | null
+          pneus_ok?: boolean | null
+          retrovisores_ok?: boolean | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vistorias_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "contratos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
