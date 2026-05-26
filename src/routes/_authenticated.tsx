@@ -22,8 +22,10 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
+    // getUser() revalida o token junto ao servidor de Auth; getSession() apenas
+    // lê do storage e pode aceitar um JWT expirado/revogado.
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
       throw redirect({
         to: "/login",
         search: { redirect: location.href },
