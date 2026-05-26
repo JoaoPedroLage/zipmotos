@@ -276,7 +276,8 @@ export function NovaVistoriaDialog({
   const [notas, setNotas] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [ciencia, setCiencia] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
+  const [fotosPredef, setFotosPredef] = useState<Record<string, File | null>>({});
+  const [fotosExtras, setFotosExtras] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
