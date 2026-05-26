@@ -39,6 +39,7 @@ const NAV = [
   { to: "/motos", label: "Motos", icon: Bike },
   { to: "/locatarios", label: "Locatários", icon: Users },
   { to: "/contratos", label: "Contratos", icon: FileText },
+  { to: "/vistorias", label: "Vistorias", icon: ClipboardCheck },
 ] as const;
 
 function AppShell() {
