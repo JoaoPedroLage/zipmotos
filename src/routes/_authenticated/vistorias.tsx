@@ -86,6 +86,16 @@ const CHECKLIST: { key: keyof Vistoria; label: string }[] = [
   { key: "banco_ok", label: "Banco" },
 ];
 
+const FOTOS_PREDEF: { key: string; label: string }[] = [
+  { key: "frente", label: "Frente" },
+  { key: "traseira", label: "Traseira" },
+  { key: "lado_direito", label: "Lado direito" },
+  { key: "lado_esquerdo", label: "Lado esquerdo" },
+  { key: "painel_km", label: "Painel / KM" },
+  { key: "chassi", label: "Chassi" },
+  { key: "cnh", label: "CNH do locatário" },
+];
+
 function VistoriasPage() {
   const [newOpen, setNewOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -266,7 +276,8 @@ export function NovaVistoriaDialog({
   const [notas, setNotas] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [ciencia, setCiencia] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
+  const [fotosPredef, setFotosPredef] = useState<Record<string, File | null>>({});
+  const [fotosExtras, setFotosExtras] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -280,7 +291,8 @@ export function NovaVistoriaDialog({
       setNotas("");
       setObservacoes("");
       setCiencia(false);
-      setFiles([]);
+      setFotosPredef({});
+      setFotosExtras([]);
     } else if (defaultContratoId) {
       setContratoId(defaultContratoId);
     }
@@ -345,8 +357,15 @@ export function NovaVistoriaDialog({
         "image/webp": "webp",
       };
       const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
-      const uploaded: string[] = [];
-      for (const file of files) {
+      const uploaded: { path: string; legenda: string }[] = [];
+      const allFiles: { file: File; legenda: string }[] = [
+        ...FOTOS_PREDEF.flatMap((f) => {
+          const file = fotosPredef[f.key];
+          return file ? [{ file, legenda: f.label }] : [];
+        }),
+        ...fotosExtras.map((file) => ({ file, legenda: "Extra" })),
+      ];
+      for (const { file, legenda } of allFiles) {
         if (!ALLOWED_TYPES[file.type]) {
           toast.error(`${file.name}: tipo não permitido (use JPG, PNG ou WEBP).`);
           continue;
@@ -367,11 +386,15 @@ export function NovaVistoriaDialog({
           toast.error(`Falha ao subir ${file.name}: ${upErr.message}`);
           continue;
         }
-        uploaded.push(path);
+        uploaded.push({ path, legenda });
       }
       if (uploaded.length) {
         const { error: fErr } = await supabase.from("vistoria_fotos").insert(
-          uploaded.map((p) => ({ vistoria_id: vist.id, storage_path: p })),
+          uploaded.map((u) => ({
+            vistoria_id: vist.id,
+            storage_path: u.path,
+            legenda: u.legenda,
+          })),
         );
         if (fErr) throw fErr;
       }
@@ -553,24 +576,72 @@ export function NovaVistoriaDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Fotos</Label>
-            <div className="flex items-center gap-2">
-              <Input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(e) =>
-                  setFiles(e.target.files ? Array.from(e.target.files) : [])
-                }
-              />
-              <Upload className="h-4 w-4 text-muted-foreground" />
+          <div className="space-y-3 rounded-md border border-border p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium">Fotos obrigatórias</p>
+              <span className="text-xs text-muted-foreground">
+                {
+                  FOTOS_PREDEF.filter((f) => fotosPredef[f.key]).length
+                }/{FOTOS_PREDEF.length}
+              </span>
             </div>
-            {files.length > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {files.length} arquivo(s) selecionado(s)
-              </p>
-            )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {FOTOS_PREDEF.map((f) => {
+                const file = fotosPredef[f.key];
+                return (
+                  <div
+                    key={f.key}
+                    className="flex items-center gap-2 rounded-md border border-border/60 p-2"
+                  >
+                    <ImageIcon
+                      className={`h-4 w-4 shrink-0 ${file ? "text-primary" : "text-muted-foreground"}`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <Label className="text-xs">{f.label}</Label>
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="h-8 text-xs"
+                        onChange={(e) =>
+                          setFotosPredef((prev) => ({
+                            ...prev,
+                            [f.key]: e.target.files?.[0] ?? null,
+                          }))
+                        }
+                      />
+                      {file && (
+                        <p className="truncate text-[10px] text-muted-foreground">
+                          {file.name}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="space-y-1.5 border-t border-border pt-3">
+              <Label className="text-xs">Fotos adicionais (opcional)</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) =>
+                    setFotosExtras(
+                      e.target.files ? Array.from(e.target.files) : [],
+                    )
+                  }
+                />
+                <Upload className="h-4 w-4 text-muted-foreground" />
+              </div>
+              {fotosExtras.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {fotosExtras.length} extra(s)
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="space-y-1.5">
