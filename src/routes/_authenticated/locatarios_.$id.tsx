@@ -31,7 +31,7 @@ import {
 import { NovoContratoDialog } from "./contratos";
 import { NovaVistoriaDialog } from "./vistorias";
 
-export const Route = createFileRoute("/_authenticated/locatarios/$id")({
+export const Route = createFileRoute("/_authenticated/locatarios_/$id")({
   component: LocatarioDetailPage,
 });
 
