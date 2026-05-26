@@ -18,6 +18,7 @@ import { Route as AuthenticatedLocatariosRouteImport } from './routes/_authentic
 import { Route as AuthenticatedContratosRouteImport } from './routes/_authenticated/contratos'
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
 import { Route as AuthenticatedLocatariosIdRouteImport } from './routes/_authenticated/locatarios.$id'
+import { Route as AuthenticatedLocatariosIdRouteImport } from './routes/_authenticated/locatarios.$id'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -248,13 +249,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
