@@ -18,7 +18,6 @@ import { Route as AuthenticatedLocatariosRouteImport } from './routes/_authentic
 import { Route as AuthenticatedContratosRouteImport } from './routes/_authenticated/contratos'
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
 import { Route as AuthenticatedLocatariosIdRouteImport } from './routes/_authenticated/locatarios.$id'
-import { Route as AuthenticatedLocatariosIdRouteImport } from './routes/_authenticated/locatarios.$id'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -58,6 +57,12 @@ const AuthenticatedConfiguracoesRoute =
   AuthenticatedConfiguracoesRouteImport.update({
     id: '/configuracoes',
     path: '/configuracoes',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedLocatariosIdRoute =
+  AuthenticatedLocatariosIdRouteImport.update({
+    id: '/locatarios/$id',
+    path: '/locatarios/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedLocatariosIdRoute =
