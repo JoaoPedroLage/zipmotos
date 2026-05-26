@@ -8,10 +8,13 @@ import {
   ClipboardCheck,
   User,
   Trash2,
+  Eye,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert, Tables } from "@/integrations/supabase/types";
+import { generateContratoPDF } from "@/lib/contrato-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
