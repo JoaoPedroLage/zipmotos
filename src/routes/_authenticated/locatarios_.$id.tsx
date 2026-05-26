@@ -32,7 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { NovoContratoDialog } from "./contratos";
-import { NovaVistoriaDialog } from "./vistorias";
+import { NovaVistoriaDialog, VistoriaDetailDialog } from "./vistorias";
 
 export const Route = createFileRoute("/_authenticated/locatarios_/$id")({
   component: LocatarioDetailPage,
