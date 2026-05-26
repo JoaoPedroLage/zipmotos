@@ -56,6 +56,14 @@ function LocatariosPage() {
 
   const del = useMutation({
     mutationFn: async (id: string) => {
+      const { count, error: cErr } = await supabase
+        .from("contratos")
+        .select("id", { count: "exact", head: true })
+        .eq("locatario_id", id);
+      if (cErr) throw cErr;
+      if ((count ?? 0) > 0) {
+        throw new Error("Este locatário possui contratos vinculados e não pode ser excluído.");
+      }
       const { error } = await supabase.from("locatarios").delete().eq("id", id);
       if (error) throw error;
     },
