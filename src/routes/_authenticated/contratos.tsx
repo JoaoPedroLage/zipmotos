@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   XCircle,
   Trash2,
+  Download,
 } from "lucide-react";
+import { generateContratoPDF } from "@/lib/contrato-pdf";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, TablesInsert } from "@/integrations/supabase/types";
@@ -732,7 +734,20 @@ function ContratoDetailDialog({
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="secondary"
+            onClick={async () => {
+              try {
+                await generateContratoPDF(contrato.id);
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Erro ao gerar PDF");
+              }
+            }}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            Gerar PDF
+          </Button>
           <Button variant="outline" onClick={onClose}>
             Fechar
           </Button>
