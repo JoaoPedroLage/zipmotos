@@ -68,11 +68,18 @@ export async function generateContratoPDF(contratoId: string) {
   }
 
   // 2. Substitute placeholders
+  const today = new Date().toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
   const map: Record<string, string> = {
     "locador.cnpj": locador?.cnpj ?? "____",
+    "locador.cidade": locador?.cidade ?? "____",
     "locador.endereco": [locador?.endereco, locador?.cidade, locador?.uf]
       .filter(Boolean)
       .join(", ") || "____",
+    "contrato.data_atual": today,
     "locatario.nome": contrato.locatario?.nome ?? "____",
     "locatario.cpf": contrato.locatario?.cpf ?? "____",
     "locatario.rg": contrato.locatario?.rg ?? "____",
@@ -159,17 +166,25 @@ export async function generateContratoPDF(contratoId: string) {
 
     if (isTitle) {
       ensureSpace(lineH * 2);
+      const isSubtitle = line === "ZIPMOTOS";
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(13);
+      if (isSubtitle) {
+        doc.setFontSize(10);
+        doc.setTextColor(232, 115, 12); // orange brand
+      } else {
+        doc.setFontSize(14);
+        doc.setTextColor(20, 20, 20);
+      }
       const wrapped = doc.splitTextToSize(line, contentW);
       for (const w of wrapped) {
         ensureSpace(16);
         doc.text(w, pageW / 2, y, { align: "center" });
-        y += 16;
+        y += isSubtitle ? 14 : 18;
       }
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      y += 4;
+      doc.setTextColor(0, 0, 0);
+      y += isSubtitle ? 6 : 4;
       continue;
     }
 
@@ -187,12 +202,25 @@ export async function generateContratoPDF(contratoId: string) {
       continue;
     }
 
-    const wrapped = doc.splitTextToSize(line, contentW);
-    for (const w of wrapped) {
-      ensureSpace(lineH);
-      doc.text(w, marginX, y);
-      y += lineH;
-    }
+    // Body line with optional **bold** segments
+    const renderBoldLine = (text: string) => {
+      const wrapped = doc.splitTextToSize(text, contentW);
+      for (const w of wrapped) {
+        ensureSpace(lineH);
+        const segments = w.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
+        let x = marginX;
+        for (const seg of segments) {
+          const isBold = seg.startsWith("**") && seg.endsWith("**");
+          const txt = isBold ? seg.slice(2, -2) : seg;
+          doc.setFont("helvetica", isBold ? "bold" : "normal");
+          doc.text(txt, x, y);
+          x += doc.getTextWidth(txt);
+        }
+        doc.setFont("helvetica", "normal");
+        y += lineH;
+      }
+    };
+    renderBoldLine(line);
   }
 
   // 4. Anexo I — fotos
