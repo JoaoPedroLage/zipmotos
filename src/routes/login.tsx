@@ -24,7 +24,6 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -35,17 +34,8 @@ function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: `${window.location.origin}/` },
-        });
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
       navigate({ to: search.redirect ?? "/" });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erro ao autenticar";
@@ -63,9 +53,7 @@ function LoginPage() {
             <span className="inline-block h-2 w-2 rounded-full bg-primary" />
             <span className="text-xl font-semibold tracking-tight">ZIPMOTOS</span>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {mode === "signin" ? "Acesse sua conta" : "Crie uma conta de equipe"}
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">Acesse sua conta</p>
         </div>
 
         <form
@@ -88,7 +76,7 @@ function LoginPage() {
             <Input
               id="password"
               type="password"
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              autoComplete="current-password"
               required
               minLength={6}
               value={password}
@@ -103,25 +91,12 @@ function LoginPage() {
           )}
 
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading
-              ? "Aguarde..."
-              : mode === "signin"
-                ? "Entrar"
-                : "Criar conta"}
+            {loading ? "Aguarde..." : "Entrar"}
           </Button>
 
-          <button
-            type="button"
-            className="block w-full text-center text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              setError(null);
-              setMode(mode === "signin" ? "signup" : "signin");
-            }}
-          >
-            {mode === "signin"
-              ? "Não tem conta? Criar uma"
-              : "Já tem conta? Entrar"}
-          </button>
+          <p className="text-center text-xs text-muted-foreground">
+            Acesso restrito à equipe. Solicite ao administrador.
+          </p>
         </form>
       </div>
     </main>
