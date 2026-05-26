@@ -305,6 +305,238 @@ function ConfiguracoesPage() {
           )}
         </CardContent>
       </Card>
+
+      <TeamSection />
     </div>
   );
 }
+
+function TeamSection() {
+  const qc = useQueryClient();
+  const fetchRoles = useServerFn(getMyRoles);
+  const fetchTeam = useServerFn(listTeam);
+  const invite = useServerFn(inviteTeamMember);
+  const updateRole = useServerFn(setTeamRole);
+  const removeMember = useServerFn(deleteTeamMember);
+
+  const { data: myRoles } = useQuery({
+    queryKey: ["my-roles"],
+    queryFn: () => fetchRoles(),
+  });
+  const isAdmin = (myRoles ?? []).includes("admin");
+
+  const { data: team, isLoading } = useQuery({
+    queryKey: ["team"],
+    queryFn: () => fetchTeam(),
+    enabled: isAdmin,
+  });
+
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"admin" | "staff">("staff");
+  const [toRemove, setToRemove] = useState<{ id: string; email: string } | null>(
+    null,
+  );
+
+  const inviteMut = useMutation({
+    mutationFn: () =>
+      invite({
+        data: {
+          email: email.trim(),
+          role,
+          redirectTo: `${window.location.origin}/aceitar-convite`,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Convite enviado por e-mail.");
+      setEmail("");
+      setRole("staff");
+      qc.invalidateQueries({ queryKey: ["team"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const roleMut = useMutation({
+    mutationFn: (vars: { userId: string; role: "admin" | "staff" }) =>
+      updateRole({ data: vars }),
+    onSuccess: () => {
+      toast.success("Papel atualizado.");
+      qc.invalidateQueries({ queryKey: ["team"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: (userId: string) => removeMember({ data: { userId } }),
+    onSuccess: () => {
+      toast.success("Usuário removido.");
+      setToRemove(null);
+      qc.invalidateQueries({ queryKey: ["team"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (!isAdmin) return null;
+
+  const submitInvite = (e: FormEvent) => {
+    e.preventDefault();
+    const parsed = z.string().email().safeParse(email.trim());
+    if (!parsed.success) {
+      toast.error("Informe um e-mail válido.");
+      return;
+    }
+    inviteMut.mutate();
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Users className="h-5 w-5 text-primary" />
+          Equipe
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <form onSubmit={submitInvite} className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px_auto]">
+            <div className="space-y-2">
+              <Label htmlFor="invite-email">E-mail do convidado</Label>
+              <Input
+                id="invite-email"
+                type="email"
+                placeholder="pessoa@empresa.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                maxLength={255}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Papel</Label>
+              <Select
+                value={role}
+                onValueChange={(v) => setRole(v as "admin" | "staff")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="staff">Operador</SelectItem>
+                  <SelectItem value="admin">Administrador</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-end">
+              <Button type="submit" disabled={inviteMut.isPending}>
+                <UserPlus className="mr-2 h-4 w-4" />
+                {inviteMut.isPending ? "Enviando..." : "Convidar"}
+              </Button>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Um e-mail é enviado com link para a pessoa criar a própria senha.
+          </p>
+        </form>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium text-muted-foreground">
+            Membros ({team?.length ?? 0})
+          </h3>
+          {isLoading ? (
+            <Skeleton className="h-24 w-full" />
+          ) : (
+            <ul className="divide-y divide-border rounded-md border border-border">
+              {(team ?? []).map((u) => {
+                const userRole: "admin" | "staff" = u.roles.includes("admin")
+                  ? "admin"
+                  : "staff";
+                return (
+                  <li
+                    key={u.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium">{u.email}</span>
+                        {!u.confirmed && (
+                          <Badge variant="outline" className="text-xs">
+                            Convite pendente
+                          </Badge>
+                        )}
+                        {userRole === "admin" && (
+                          <Badge className="text-xs">
+                            <ShieldCheck className="mr-1 h-3 w-3" />
+                            Admin
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={userRole}
+                        onValueChange={(v) =>
+                          roleMut.mutate({
+                            userId: u.id,
+                            role: v as "admin" | "staff",
+                          })
+                        }
+                        disabled={roleMut.isPending}
+                      >
+                        <SelectTrigger className="h-8 w-[140px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="staff">Operador</SelectItem>
+                          <SelectItem value="admin">Administrador</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() =>
+                          setToRemove({ id: u.id, email: u.email })
+                        }
+                        aria-label="Remover"
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+              {(team ?? []).length === 0 && (
+                <li className="px-3 py-4 text-center text-sm text-muted-foreground">
+                  Nenhum membro encontrado.
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      </CardContent>
+
+      <AlertDialog
+        open={toRemove !== null}
+        onOpenChange={(o) => !o && setToRemove(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remover usuário?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {toRemove?.email} perderá o acesso imediatamente. Esta ação não
+              pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => toRemove && deleteMut.mutate(toRemove.id)}
+              disabled={deleteMut.isPending}
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
+  );
+}
+
