@@ -429,8 +429,8 @@ export function NovaVistoriaDialog({
           .eq("status", "aguardando");
       }
 
-      // 4. devolução com ciência: encerrar contrato e liberar moto
-      if (tipo === "devolucao" && ciencia) {
+      // 4. devolução: encerrar contrato e liberar moto
+      if (tipo === "devolucao") {
         const { data: contratoFull } = await supabase
           .from("contratos")
           .select("moto_id")
