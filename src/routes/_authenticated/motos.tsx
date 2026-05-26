@@ -147,6 +147,36 @@ function MotosPage() {
         </div>
       )}
 
+      <MotoFormDialog
+        open={creating || !!editing}
+        moto={editing}
+        onClose={() => {
+          setCreating(false);
+          setEditing(null);
+        }}
+      />
+
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir moto?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A moto <span className="font-mono">{toDelete?.placa}</span> será removida.
+              Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => toDelete && del.mutate(toDelete.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <PagamentosMotoDialog
         moto={pagamentosMoto}
         onClose={() => setPagamentosMoto(null)}
