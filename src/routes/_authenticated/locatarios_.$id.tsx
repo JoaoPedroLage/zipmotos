@@ -540,6 +540,7 @@ function VistoriasTab({ locatarioId }: { locatarioId: string }) {
                 <th className="px-4 py-2 text-left">Moto</th>
                 <th className="px-4 py-2 text-left">KM</th>
                 <th className="px-4 py-2 text-left">Combustível</th>
+                <th className="px-4 py-2 w-10" />
               </tr>
             </thead>
             <tbody>
@@ -559,6 +560,16 @@ function VistoriasTab({ locatarioId }: { locatarioId: string }) {
                   </td>
                   <td className="px-4 py-2">{v.km ?? "—"}</td>
                   <td className="px-4 py-2">{v.nivel_combustivel ?? "—"}</td>
+                  <td className="px-2 py-2 text-right">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setVerVistoria(v.id)}
+                      aria-label="Ver vistoria"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -570,6 +581,10 @@ function VistoriasTab({ locatarioId }: { locatarioId: string }) {
         open={!!vistoriaPara}
         onOpenChange={(o) => !o && setVistoriaPara(null)}
         defaultContratoId={vistoriaPara ?? undefined}
+      />
+      <VistoriaDetailDialog
+        id={verVistoria}
+        onOpenChange={(o) => !o && setVerVistoria(null)}
       />
     </div>
   );
