@@ -291,7 +291,8 @@ export function NovaVistoriaDialog({
       setNotas("");
       setObservacoes("");
       setCiencia(false);
-      setFiles([]);
+      setFotosPredef({});
+      setFotosExtras([]);
     } else if (defaultContratoId) {
       setContratoId(defaultContratoId);
     }
