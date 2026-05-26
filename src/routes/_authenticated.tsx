@@ -10,8 +10,6 @@ import {
   LayoutDashboard,
   Bike,
   Users,
-  FileText,
-  ClipboardCheck,
   Settings,
   LogOut,
   Menu,
@@ -39,8 +37,6 @@ const NAV = [
   { to: "/", label: "Painel", icon: LayoutDashboard },
   { to: "/motos", label: "Motos", icon: Bike },
   { to: "/locatarios", label: "Locatários", icon: Users },
-  { to: "/contratos", label: "Contratos", icon: FileText },
-  { to: "/vistorias", label: "Vistorias", icon: ClipboardCheck },
   { to: "/configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
