@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, FileText, ClipboardCheck } from "lucide-react";
+import { Plus, Trash2, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert, Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
   DialogContent,
@@ -29,12 +27,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { NovoContratoDialog } from "./contratos";
-import { NovaVistoriaDialog } from "./vistorias";
 
 export const Route = createFileRoute("/_authenticated/locatarios")({
   component: LocatariosPage,
 });
+
 
 type Locatario = Tables<"locatarios">;
 
@@ -126,8 +123,17 @@ function LocatariosPage() {
             </thead>
             <tbody>
               {filtered.map((l) => (
-                <tr key={l.id} className="border-t border-border">
-                  <td className="px-4 py-2 font-medium">{l.nome}</td>
+                <tr key={l.id} className="border-t border-border hover:bg-muted/30">
+                  <td className="px-4 py-2 font-medium">
+                    <Link
+                      to="/locatarios/$id"
+                      params={{ id: l.id }}
+                      className="flex items-center gap-1 hover:underline"
+                    >
+                      {l.nome}
+                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                    </Link>
+                  </td>
                   <td className="px-4 py-2 font-mono">{l.cpf}</td>
                   <td className="px-4 py-2">
                     {l.cnh_numero ?? "—"}
@@ -135,9 +141,6 @@ function LocatariosPage() {
                   </td>
                   <td className="px-4 py-2">{l.telefone ?? "—"}</td>
                   <td className="px-4 py-2 text-right">
-                    <Button variant="ghost" size="icon" onClick={() => setEditing(l)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
                     <Button variant="ghost" size="icon" onClick={() => setToDelete(l)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
@@ -356,162 +359,12 @@ function LocatarioFormDialog({
             </Button>
           </DialogFooter>
         </form>
-
-        {locatario && (
-          <>
-            <Separator className="my-2" />
-            <LocatarioContratosSection locatarioId={locatario.id} />
-          </>
-        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  pendente_vistoria: "Pendente vistoria",
-  ativo: "Ativo",
-  encerrado: "Encerrado",
-  cancelado: "Cancelado",
-};
-const STATUS_VARIANT: Record<
-  string,
-  "default" | "outline" | "secondary" | "destructive"
-> = {
-  pendente_vistoria: "outline",
-  ativo: "default",
-  encerrado: "secondary",
-  cancelado: "destructive",
-};
-const fmtBRL = (v: number | null | undefined) =>
-  Number(v ?? 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-const fmtDate = (d: string | null | undefined) =>
-  d ? new Date(d + "T00:00:00").toLocaleDateString("pt-BR") : "—";
 
-type ContratoComVistorias = Tables<"contratos"> & {
-  moto: Pick<Tables<"motos">, "id" | "placa" | "marca_modelo"> | null;
-  vistorias: Pick<Tables<"vistorias">, "id" | "tipo" | "data" | "km">[] | null;
-};
-
-function LocatarioContratosSection({ locatarioId }: { locatarioId: string }) {
-  const [novoContrato, setNovoContrato] = useState(false);
-  const [vistoriaPara, setVistoriaPara] = useState<string | null>(null);
-
-  const { data, isLoading } = useQuery({
-    queryKey: ["locatario-contratos", locatarioId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("contratos")
-        .select(
-          "*, moto:motos(id, placa, marca_modelo), vistorias:vistorias(id, tipo, data, km)",
-        )
-        .eq("locatario_id", locatarioId)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []) as unknown as ContratoComVistorias[];
-    },
-  });
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-semibold tracking-tight flex items-center gap-2">
-            <FileText className="h-4 w-4" /> Contratos & vistorias
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            Histórico de locações desta pessoa.
-          </p>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setNovoContrato(true)}
-        >
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
-          Novo contrato
-        </Button>
-      </div>
-
-      {isLoading ? (
-        <Skeleton className="h-24" />
-      ) : !data || data.length === 0 ? (
-        <div className="rounded-md border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-          Nenhum contrato para esta pessoa ainda.
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {data.map((c) => (
-            <div
-              key={c.id}
-              className="rounded-md border border-border p-3 space-y-2"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2 text-sm font-medium">
-                    <span className="font-mono">{c.moto?.placa ?? "—"}</span>
-                    <span className="text-muted-foreground font-normal">
-                      {c.moto?.marca_modelo}
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {fmtDate(c.data_inicio)} → {fmtDate(c.data_fim)} ·{" "}
-                    {fmtBRL(c.valor_semanal)}/sem
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={STATUS_VARIANT[c.status] ?? "outline"}>
-                    {STATUS_LABEL[c.status] ?? c.status}
-                  </Badge>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setVistoriaPara(c.id)}
-                  >
-                    <ClipboardCheck className="mr-1.5 h-3.5 w-3.5" />
-                    Vistoria
-                  </Button>
-                </div>
-              </div>
-
-              {c.vistorias && c.vistorias.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-border">
-                  {c.vistorias.map((v) => (
-                    <Badge
-                      key={v.id}
-                      variant="secondary"
-                      className="text-[10px] font-normal"
-                    >
-                      {v.tipo === "entrega" ? "Entrega" : "Devolução"} ·{" "}
-                      {fmtDate(v.data)}
-                      {v.km != null ? ` · ${v.km} km` : ""}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      <NovoContratoDialog
-        open={novoContrato}
-        onClose={() => setNovoContrato(false)}
-        defaultLocatarioId={locatarioId}
-      />
-      <NovaVistoriaDialog
-        open={!!vistoriaPara}
-        onOpenChange={(o) => !o && setVistoriaPara(null)}
-        defaultContratoId={vistoriaPara ?? undefined}
-      />
-    </div>
-  );
-}
 
 function Field({
   label,
