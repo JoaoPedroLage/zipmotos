@@ -86,6 +86,16 @@ const CHECKLIST: { key: keyof Vistoria; label: string }[] = [
   { key: "banco_ok", label: "Banco" },
 ];
 
+const FOTOS_PREDEF: { key: string; label: string }[] = [
+  { key: "frente", label: "Frente" },
+  { key: "traseira", label: "Traseira" },
+  { key: "lado_direito", label: "Lado direito" },
+  { key: "lado_esquerdo", label: "Lado esquerdo" },
+  { key: "painel_km", label: "Painel / KM" },
+  { key: "chassi", label: "Chassi" },
+  { key: "cnh", label: "CNH do locatário" },
+];
+
 function VistoriasPage() {
   const [newOpen, setNewOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
