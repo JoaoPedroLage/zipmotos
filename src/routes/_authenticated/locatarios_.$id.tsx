@@ -485,6 +485,7 @@ function ContratosTab({ locatarioId }: { locatarioId: string }) {
 
 function VistoriasTab({ locatarioId }: { locatarioId: string }) {
   const [vistoriaPara, setVistoriaPara] = useState<string | null>(null);
+  const [verVistoria, setVerVistoria] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["locatario-vistorias", locatarioId],
