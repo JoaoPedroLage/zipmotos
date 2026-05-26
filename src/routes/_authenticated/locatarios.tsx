@@ -123,8 +123,17 @@ function LocatariosPage() {
             </thead>
             <tbody>
               {filtered.map((l) => (
-                <tr key={l.id} className="border-t border-border">
-                  <td className="px-4 py-2 font-medium">{l.nome}</td>
+                <tr key={l.id} className="border-t border-border hover:bg-muted/30">
+                  <td className="px-4 py-2 font-medium">
+                    <Link
+                      to="/locatarios/$id"
+                      params={{ id: l.id }}
+                      className="flex items-center gap-1 hover:underline"
+                    >
+                      {l.nome}
+                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                    </Link>
+                  </td>
                   <td className="px-4 py-2 font-mono">{l.cpf}</td>
                   <td className="px-4 py-2">
                     {l.cnh_numero ?? "—"}
@@ -132,9 +141,6 @@ function LocatariosPage() {
                   </td>
                   <td className="px-4 py-2">{l.telefone ?? "—"}</td>
                   <td className="px-4 py-2 text-right">
-                    <Button variant="ghost" size="icon" onClick={() => setEditing(l)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
                     <Button variant="ghost" size="icon" onClick={() => setToDelete(l)}>
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
