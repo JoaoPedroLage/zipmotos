@@ -114,9 +114,15 @@ function AuthSync() {
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
+    } = supabase.auth.onAuthStateChange((event) => {
       router.invalidate();
       queryClient.invalidateQueries();
+      if (event === "SIGNED_OUT" && typeof window !== "undefined") {
+        queryClient.clear();
+        if (window.location.pathname !== "/login") {
+          window.location.replace("/login");
+        }
+      }
     });
     return () => subscription.unsubscribe();
   }, [router, queryClient]);
