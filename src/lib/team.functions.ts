@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-type AppRole = "admin" | "user";
+type AppRole = "admin" | "staff";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
@@ -18,13 +18,13 @@ async function assertAdmin(userId: string) {
 
 const inviteSchema = z.object({
   email: z.string().trim().email().max(255),
-  role: z.enum(["admin", "user"]),
+  role: z.enum(["admin", "staff"]),
   redirectTo: z.string().url(),
 });
 
 const roleSchema = z.object({
   userId: z.string().uuid(),
-  role: z.enum(["admin", "user"]),
+  role: z.enum(["admin", "staff"]),
 });
 
 const idSchema = z.object({ userId: z.string().uuid() });
