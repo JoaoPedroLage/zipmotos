@@ -52,6 +52,39 @@ export type Database = {
           },
         ]
       }
+      config_locador: {
+        Row: {
+          cidade: string | null
+          cnpj: string | null
+          endereco: string | null
+          id: string
+          razao_social: string
+          responsavel_legal: string | null
+          uf: string | null
+          updated_at: string
+        }
+        Insert: {
+          cidade?: string | null
+          cnpj?: string | null
+          endereco?: string | null
+          id?: string
+          razao_social?: string
+          responsavel_legal?: string | null
+          uf?: string | null
+          updated_at?: string
+        }
+        Update: {
+          cidade?: string | null
+          cnpj?: string | null
+          endereco?: string | null
+          id?: string
+          razao_social?: string
+          responsavel_legal?: string | null
+          uf?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       contratos: {
         Row: {
           caucao: number | null
