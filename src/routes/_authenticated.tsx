@@ -12,6 +12,7 @@ import {
   Users,
   FileText,
   ClipboardCheck,
+  Settings,
   LogOut,
   Menu,
   X,
@@ -40,6 +41,7 @@ const NAV = [
   { to: "/locatarios", label: "Locatários", icon: Users },
   { to: "/contratos", label: "Contratos", icon: FileText },
   { to: "/vistorias", label: "Vistorias", icon: ClipboardCheck },
+  { to: "/configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
 function AppShell() {
