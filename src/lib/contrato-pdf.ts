@@ -111,11 +111,7 @@ export async function generateContratoPDF(contratoId: string) {
     "vistoria.observacoes": vistoria?.observacoes ?? "—",
   };
 
-  // Strip the explanatory header (lines before the first ===== divider)
-  const dividerIdx = templateRaw.indexOf("==========");
-  const body = dividerIdx >= 0
-    ? templateRaw.slice(templateRaw.indexOf("\n", dividerIdx) + 1)
-    : templateRaw;
+  const body = templateRaw;
 
   const filled = body.replace(/\{\{([^}]+)\}\}/g, (_m, key) => {
     const v = map[key.trim()];
