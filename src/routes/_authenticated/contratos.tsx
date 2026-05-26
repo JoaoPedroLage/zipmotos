@@ -381,7 +381,7 @@ export function NovoContratoDialog({
       for (let i = 0; i < semanas; i++) {
         cobrancas.push({
           contrato_id: contrato.id,
-          data_vencimento: addDaysISO(form.data_inicio, (i + 1) * 7),
+          data_vencimento: addDaysISO(form.data_inicio, i * 7),
           valor,
           status: "aguardando",
         });
