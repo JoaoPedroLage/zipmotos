@@ -576,24 +576,72 @@ export function NovaVistoriaDialog({
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Fotos</Label>
-            <div className="flex items-center gap-2">
-              <Input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(e) =>
-                  setFiles(e.target.files ? Array.from(e.target.files) : [])
-                }
-              />
-              <Upload className="h-4 w-4 text-muted-foreground" />
+          <div className="space-y-3 rounded-md border border-border p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium">Fotos obrigatórias</p>
+              <span className="text-xs text-muted-foreground">
+                {
+                  FOTOS_PREDEF.filter((f) => fotosPredef[f.key]).length
+                }/{FOTOS_PREDEF.length}
+              </span>
             </div>
-            {files.length > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {files.length} arquivo(s) selecionado(s)
-              </p>
-            )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {FOTOS_PREDEF.map((f) => {
+                const file = fotosPredef[f.key];
+                return (
+                  <div
+                    key={f.key}
+                    className="flex items-center gap-2 rounded-md border border-border/60 p-2"
+                  >
+                    <ImageIcon
+                      className={`h-4 w-4 shrink-0 ${file ? "text-primary" : "text-muted-foreground"}`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <Label className="text-xs">{f.label}</Label>
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="h-8 text-xs"
+                        onChange={(e) =>
+                          setFotosPredef((prev) => ({
+                            ...prev,
+                            [f.key]: e.target.files?.[0] ?? null,
+                          }))
+                        }
+                      />
+                      {file && (
+                        <p className="truncate text-[10px] text-muted-foreground">
+                          {file.name}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="space-y-1.5 border-t border-border pt-3">
+              <Label className="text-xs">Fotos adicionais (opcional)</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) =>
+                    setFotosExtras(
+                      e.target.files ? Array.from(e.target.files) : [],
+                    )
+                  }
+                />
+                <Upload className="h-4 w-4 text-muted-foreground" />
+              </div>
+              {fotosExtras.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {fotosExtras.length} extra(s)
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="space-y-1.5">
