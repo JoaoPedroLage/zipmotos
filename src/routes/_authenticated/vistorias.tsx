@@ -247,15 +247,17 @@ function VistoriasPage() {
 
 // ---------------- Nova vistoria ----------------
 
-function NovaVistoriaDialog({
+export function NovaVistoriaDialog({
   open,
   onOpenChange,
+  defaultContratoId,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  defaultContratoId?: string;
 }) {
   const qc = useQueryClient();
-  const [contratoId, setContratoId] = useState<string>("");
+  const [contratoId, setContratoId] = useState<string>(defaultContratoId ?? "");
   const [tipo, setTipo] = useState<"entrega" | "devolucao">("entrega");
   const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
   const [km, setKm] = useState<string>("");
@@ -269,7 +271,7 @@ function NovaVistoriaDialog({
 
   useEffect(() => {
     if (!open) {
-      setContratoId("");
+      setContratoId(defaultContratoId ?? "");
       setTipo("entrega");
       setData(new Date().toISOString().slice(0, 10));
       setKm("");
@@ -279,8 +281,10 @@ function NovaVistoriaDialog({
       setObservacoes("");
       setCiencia(false);
       setFiles([]);
+    } else if (defaultContratoId) {
+      setContratoId(defaultContratoId);
     }
-  }, [open]);
+  }, [open, defaultContratoId]);
 
   const { data: contratos } = useQuery({
     queryKey: ["contratos-para-vistoria"],
