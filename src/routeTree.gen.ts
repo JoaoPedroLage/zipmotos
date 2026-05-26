@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedVistoriasRouteImport } from './routes/_authenticated/vistorias'
 import { Route as AuthenticatedMotosRouteImport } from './routes/_authenticated/motos'
 import { Route as AuthenticatedLocatariosRouteImport } from './routes/_authenticated/locatarios'
 import { Route as AuthenticatedContratosRouteImport } from './routes/_authenticated/contratos'
@@ -28,6 +29,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedVistoriasRoute = AuthenticatedVistoriasRouteImport.update({
+  id: '/vistorias',
+  path: '/vistorias',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedMotosRoute = AuthenticatedMotosRouteImport.update({
@@ -52,12 +58,14 @@ export interface FileRoutesByFullPath {
   '/contratos': typeof AuthenticatedContratosRoute
   '/locatarios': typeof AuthenticatedLocatariosRoute
   '/motos': typeof AuthenticatedMotosRoute
+  '/vistorias': typeof AuthenticatedVistoriasRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/contratos': typeof AuthenticatedContratosRoute
   '/locatarios': typeof AuthenticatedLocatariosRoute
   '/motos': typeof AuthenticatedMotosRoute
+  '/vistorias': typeof AuthenticatedVistoriasRoute
   '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
@@ -67,13 +75,20 @@ export interface FileRoutesById {
   '/_authenticated/contratos': typeof AuthenticatedContratosRoute
   '/_authenticated/locatarios': typeof AuthenticatedLocatariosRoute
   '/_authenticated/motos': typeof AuthenticatedMotosRoute
+  '/_authenticated/vistorias': typeof AuthenticatedVistoriasRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/contratos' | '/locatarios' | '/motos'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/contratos'
+    | '/locatarios'
+    | '/motos'
+    | '/vistorias'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/contratos' | '/locatarios' | '/motos' | '/'
+  to: '/login' | '/contratos' | '/locatarios' | '/motos' | '/vistorias' | '/'
   id:
     | '__root__'
     | '/_authenticated'
@@ -81,6 +96,7 @@ export interface FileRouteTypes {
     | '/_authenticated/contratos'
     | '/_authenticated/locatarios'
     | '/_authenticated/motos'
+    | '/_authenticated/vistorias'
     | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
@@ -112,6 +128,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/vistorias': {
+      id: '/_authenticated/vistorias'
+      path: '/vistorias'
+      fullPath: '/vistorias'
+      preLoaderRoute: typeof AuthenticatedVistoriasRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/motos': {
       id: '/_authenticated/motos'
       path: '/motos'
@@ -140,6 +163,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedContratosRoute: typeof AuthenticatedContratosRoute
   AuthenticatedLocatariosRoute: typeof AuthenticatedLocatariosRoute
   AuthenticatedMotosRoute: typeof AuthenticatedMotosRoute
+  AuthenticatedVistoriasRoute: typeof AuthenticatedVistoriasRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
@@ -147,6 +171,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedContratosRoute: AuthenticatedContratosRoute,
   AuthenticatedLocatariosRoute: AuthenticatedLocatariosRoute,
   AuthenticatedMotosRoute: AuthenticatedMotosRoute,
+  AuthenticatedVistoriasRoute: AuthenticatedVistoriasRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 
@@ -161,3 +186,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
