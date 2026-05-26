@@ -339,14 +339,28 @@ export function NovaVistoriaDialog({
       if (vErr) throw vErr;
 
       // 2. upload das fotos (uma a uma para detectar falhas)
+      const ALLOWED_TYPES: Record<string, string> = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+      };
+      const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
       const uploaded: string[] = [];
       for (const file of files) {
-        const ext = file.name.split(".").pop() ?? "jpg";
+        if (!ALLOWED_TYPES[file.type]) {
+          toast.error(`${file.name}: tipo não permitido (use JPG, PNG ou WEBP).`);
+          continue;
+        }
+        if (file.size > MAX_BYTES) {
+          toast.error(`${file.name}: arquivo maior que 10 MB.`);
+          continue;
+        }
+        const ext = ALLOWED_TYPES[file.type];
         const path = `${vist.id}/${crypto.randomUUID()}.${ext}`;
         const { error: upErr } = await supabase.storage
           .from("vistorias")
           .upload(path, file, {
-            contentType: file.type || "image/jpeg",
+            contentType: file.type,
             upsert: false,
           });
         if (upErr) {
