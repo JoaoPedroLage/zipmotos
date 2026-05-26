@@ -357,8 +357,15 @@ export function NovaVistoriaDialog({
         "image/webp": "webp",
       };
       const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
-      const uploaded: string[] = [];
-      for (const file of files) {
+      const uploaded: { path: string; legenda: string }[] = [];
+      const allFiles: { file: File; legenda: string }[] = [
+        ...FOTOS_PREDEF.flatMap((f) => {
+          const file = fotosPredef[f.key];
+          return file ? [{ file, legenda: f.label }] : [];
+        }),
+        ...fotosExtras.map((file) => ({ file, legenda: "Extra" })),
+      ];
+      for (const { file, legenda } of allFiles) {
         if (!ALLOWED_TYPES[file.type]) {
           toast.error(`${file.name}: tipo não permitido (use JPG, PNG ou WEBP).`);
           continue;
@@ -379,11 +386,15 @@ export function NovaVistoriaDialog({
           toast.error(`Falha ao subir ${file.name}: ${upErr.message}`);
           continue;
         }
-        uploaded.push(path);
+        uploaded.push({ path, legenda });
       }
       if (uploaded.length) {
         const { error: fErr } = await supabase.from("vistoria_fotos").insert(
-          uploaded.map((p) => ({ vistoria_id: vist.id, storage_path: p })),
+          uploaded.map((u) => ({
+            vistoria_id: vist.id,
+            storage_path: u.path,
+            legenda: u.legenda,
+          })),
         );
         if (fErr) throw fErr;
       }
