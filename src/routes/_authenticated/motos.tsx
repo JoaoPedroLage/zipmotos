@@ -55,6 +55,7 @@ function MotosPage() {
   const [editing, setEditing] = useState<Moto | null>(null);
   const [creating, setCreating] = useState(false);
   const [toDelete, setToDelete] = useState<Moto | null>(null);
+  const [pagamentosMoto, setPagamentosMoto] = useState<Moto | null>(null);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["motos"],
