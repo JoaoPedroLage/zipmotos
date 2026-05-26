@@ -11,6 +11,7 @@ import {
   Bike,
   Users,
   FileText,
+  ClipboardCheck,
   LogOut,
   Menu,
   X,
