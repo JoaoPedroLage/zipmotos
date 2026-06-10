@@ -1,20 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  createFileRoute,
-  Outlet,
-  Link,
-  redirect,
-  useRouter,
-} from "@tanstack/react-router";
-import {
-  LayoutDashboard,
-  Bike,
-  Users,
-  Settings,
-  LogOut,
-  Menu,
-  X,
-} from "lucide-react";
+import { createFileRoute, Outlet, Link, redirect, useRouter } from "@tanstack/react-router";
+import { LayoutDashboard, Bike, Users, Settings, Wallet, LogOut, Menu, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -39,6 +25,7 @@ const NAV = [
   { to: "/", label: "Painel", icon: LayoutDashboard },
   { to: "/motos", label: "Motos", icon: Bike },
   { to: "/locatarios", label: "Locatários", icon: Users },
+  { to: "/financeiro", label: "Financeiro", icon: Wallet },
   { to: "/configuracoes", label: "Configurações", icon: Settings },
 ] as const;
 
@@ -48,9 +35,7 @@ function AppShell() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) =>
-      setEmail(data.user?.email ?? null),
-    );
+    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
   }, []);
 
   const handleLogout = async () => {
@@ -75,17 +60,11 @@ function AppShell() {
             </Button>
             <div className="flex items-center gap-2">
               <span className="inline-block h-2 w-2 rounded-full bg-primary" />
-              <span className="text-base font-semibold tracking-tight">
-                ZIPMOTOS
-              </span>
+              <span className="text-base font-semibold tracking-tight">ZIPMOTOS</span>
             </div>
           </div>
           <div className="flex items-center gap-3 text-sm">
-            {email && (
-              <span className="hidden text-muted-foreground sm:inline">
-                {email}
-              </span>
-            )}
+            {email && <span className="hidden text-muted-foreground sm:inline">{email}</span>}
             <Button variant="outline" size="sm" onClick={handleLogout}>
               <LogOut className="mr-2 h-4 w-4" />
               Sair

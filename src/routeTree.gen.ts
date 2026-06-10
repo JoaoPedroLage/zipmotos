@@ -16,6 +16,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedVistoriasRouteImport } from './routes/_authenticated/vistorias'
 import { Route as AuthenticatedMotosRouteImport } from './routes/_authenticated/motos'
 import { Route as AuthenticatedLocatariosRouteImport } from './routes/_authenticated/locatarios'
+import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
 import { Route as AuthenticatedContratosRouteImport } from './routes/_authenticated/contratos'
 import { Route as AuthenticatedConfiguracoesRouteImport } from './routes/_authenticated/configuracoes'
 import { Route as AuthenticatedLocatariosIdRouteImport } from './routes/_authenticated/locatarios_.$id'
@@ -54,6 +55,11 @@ const AuthenticatedLocatariosRoute = AuthenticatedLocatariosRouteImport.update({
   path: '/locatarios',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedFinanceiroRoute = AuthenticatedFinanceiroRouteImport.update({
+  id: '/financeiro',
+  path: '/financeiro',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedContratosRoute = AuthenticatedContratosRouteImport.update({
   id: '/contratos',
   path: '/contratos',
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/contratos': typeof AuthenticatedContratosRoute
+  '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/locatarios': typeof AuthenticatedLocatariosRoute
   '/motos': typeof AuthenticatedMotosRoute
   '/vistorias': typeof AuthenticatedVistoriasRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/contratos': typeof AuthenticatedContratosRoute
+  '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/locatarios': typeof AuthenticatedLocatariosRoute
   '/motos': typeof AuthenticatedMotosRoute
   '/vistorias': typeof AuthenticatedVistoriasRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_authenticated/configuracoes': typeof AuthenticatedConfiguracoesRoute
   '/_authenticated/contratos': typeof AuthenticatedContratosRoute
+  '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
   '/_authenticated/locatarios': typeof AuthenticatedLocatariosRoute
   '/_authenticated/motos': typeof AuthenticatedMotosRoute
   '/_authenticated/vistorias': typeof AuthenticatedVistoriasRoute
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/configuracoes'
     | '/contratos'
+    | '/financeiro'
     | '/locatarios'
     | '/motos'
     | '/vistorias'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/configuracoes'
     | '/contratos'
+    | '/financeiro'
     | '/locatarios'
     | '/motos'
     | '/vistorias'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_authenticated/configuracoes'
     | '/_authenticated/contratos'
+    | '/_authenticated/financeiro'
     | '/_authenticated/locatarios'
     | '/_authenticated/motos'
     | '/_authenticated/vistorias'
@@ -201,6 +213,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLocatariosRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/financeiro': {
+      id: '/_authenticated/financeiro'
+      path: '/financeiro'
+      fullPath: '/financeiro'
+      preLoaderRoute: typeof AuthenticatedFinanceiroRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/contratos': {
       id: '/_authenticated/contratos'
       path: '/contratos'
@@ -228,6 +247,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteChildren {
   AuthenticatedConfiguracoesRoute: typeof AuthenticatedConfiguracoesRoute
   AuthenticatedContratosRoute: typeof AuthenticatedContratosRoute
+  AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
   AuthenticatedLocatariosRoute: typeof AuthenticatedLocatariosRoute
   AuthenticatedMotosRoute: typeof AuthenticatedMotosRoute
   AuthenticatedVistoriasRoute: typeof AuthenticatedVistoriasRoute
@@ -238,6 +258,7 @@ interface AuthenticatedRouteChildren {
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedConfiguracoesRoute: AuthenticatedConfiguracoesRoute,
   AuthenticatedContratosRoute: AuthenticatedContratosRoute,
+  AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,
   AuthenticatedLocatariosRoute: AuthenticatedLocatariosRoute,
   AuthenticatedMotosRoute: AuthenticatedMotosRoute,
   AuthenticatedVistoriasRoute: AuthenticatedVistoriasRoute,
