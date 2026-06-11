@@ -4,12 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, FileText, CheckCircle2, XCircle, Trash2, Download } from "lucide-react";
 import { generateContratoPDF } from "@/lib/contrato-pdf";
 import { toast } from "sonner";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, TablesInsert } from "@/integrations/supabase/types";
 import { assertCnhValidaPara, contratoSchema } from "@/lib/schemas";
+import { FieldRHF } from "@/components/form-field-rhf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -231,15 +234,7 @@ function ContratosPage() {
 /* Novo contrato                                                       */
 /* ------------------------------------------------------------------ */
 
-type FormState = {
-  moto_id: string;
-  locatario_id: string;
-  data_inicio: string;
-  data_fim: string;
-  valor_semanal: string;
-  caucao: string;
-  observacoes: string;
-};
+type ContratoFormInput = z.input<typeof contratoSchema>;
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const addDaysISO = (iso: string, days: number) => {
@@ -262,20 +257,30 @@ export function NovoContratoDialog({
   defaultLocatarioId?: string;
 }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState<FormState>(() => ({
-    moto_id: "",
-    locatario_id: defaultLocatarioId ?? "",
-    data_inicio: todayISO(),
-    data_fim: addDaysISO(todayISO(), 7 * 12), // 12 semanas
-    valor_semanal: "",
-    caucao: "0",
-    observacoes: "",
-  }));
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    watch,
+    formState: { errors },
+  } = useForm<ContratoFormInput>({
+    resolver: zodResolver(contratoSchema),
+    defaultValues: {
+      moto_id: "",
+      locatario_id: defaultLocatarioId ?? "",
+      data_inicio: todayISO(),
+      data_fim: addDaysISO(todayISO(), 7 * 12),
+      valor_semanal: "",
+      caucao: "0",
+      observacoes: "",
+    },
+  });
 
   useEffect(() => {
     if (open) {
       const start = todayISO();
-      setForm({
+      reset({
         moto_id: "",
         locatario_id: defaultLocatarioId ?? "",
         data_inicio: start,
@@ -285,7 +290,11 @@ export function NovoContratoDialog({
         observacoes: "",
       });
     }
-  }, [open, defaultLocatarioId]);
+  }, [open, defaultLocatarioId, reset]);
+
+  const dataInicio = watch("data_inicio");
+  const dataFim = watch("data_fim");
+  const valorSemanalRaw = watch("valor_semanal");
 
   const { data: motos } = useQuery({
     queryKey: ["motos", "disponiveis"],
@@ -315,28 +324,13 @@ export function NovoContratoDialog({
   });
 
   const semanas = useMemo(() => {
-    if (!form.data_inicio || !form.data_fim) return 0;
-    const d = diffDays(form.data_inicio, form.data_fim);
+    if (!dataInicio || !dataFim) return 0;
+    const d = diffDays(dataInicio, dataFim);
     return d > 0 ? Math.ceil(d / 7) : 0;
-  }, [form.data_inicio, form.data_fim]);
+  }, [dataInicio, dataFim]);
 
   const save = useMutation({
-    mutationFn: async () => {
-      // Validação estrutural com Zod (substitui checks manuais)
-      const parsed = contratoSchema.safeParse({
-        moto_id: form.moto_id,
-        locatario_id: form.locatario_id,
-        data_inicio: form.data_inicio,
-        data_fim: form.data_fim,
-        valor_semanal: form.valor_semanal,
-        caucao: form.caucao,
-        observacoes: form.observacoes,
-      });
-      if (!parsed.success) {
-        throw new Error(parsed.error.issues[0]?.message ?? "Dados inválidos");
-      }
-      const data = parsed.data;
-
+    mutationFn: async (data: z.output<typeof contratoSchema>) => {
       // Regra de negócio: CNH não pode estar vencida na data de início
       const locatario = (locatarios ?? []).find((l) => l.id === data.locatario_id);
       assertCnhValidaPara(locatario?.cnh_validade, data.data_inicio);
@@ -404,108 +398,95 @@ export function NovoContratoDialog({
           <DialogDescription>As cobranças semanais são geradas automaticamente.</DialogDescription>
         </DialogHeader>
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
+          onSubmit={handleSubmit((data) => save.mutate(data as z.output<typeof contratoSchema>))}
           className="grid gap-4 sm:grid-cols-2"
         >
-          <Field label="Moto *" className="sm:col-span-2">
-            <Select value={form.moto_id} onValueChange={(v) => setForm({ ...form, moto_id: v })}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione uma moto disponível" />
-              </SelectTrigger>
-              <SelectContent>
-                {(motos ?? []).length === 0 ? (
-                  <div className="px-2 py-3 text-sm text-muted-foreground">
-                    Nenhuma moto disponível.
-                  </div>
-                ) : (
-                  (motos ?? []).map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.placa} — {m.marca_modelo}
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </Field>
+          <FieldRHF label="Moto *" className="sm:col-span-2" error={errors.moto_id?.message}>
+            <Controller
+              name="moto_id"
+              control={control}
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione uma moto disponível" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(motos ?? []).length === 0 ? (
+                      <div className="px-2 py-3 text-sm text-muted-foreground">
+                        Nenhuma moto disponível.
+                      </div>
+                    ) : (
+                      (motos ?? []).map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.placa} — {m.marca_modelo}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </FieldRHF>
 
-          <Field label="Locatário *" className="sm:col-span-2">
-            <Select
-              value={form.locatario_id}
-              onValueChange={(v) => setForm({ ...form, locatario_id: v })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione um locatário" />
-              </SelectTrigger>
-              <SelectContent>
-                {(locatarios ?? []).length === 0 ? (
-                  <div className="px-2 py-3 text-sm text-muted-foreground">
-                    Cadastre um locatário primeiro.
-                  </div>
-                ) : (
-                  (locatarios ?? []).map((l) => {
-                    const cnhVencida = !!l.cnh_validade && l.cnh_validade < form.data_inicio;
-                    return (
-                      <SelectItem key={l.id} value={l.id} disabled={cnhVencida}>
-                        {l.nome} ({l.cpf}){cnhVencida ? " — CNH vencida" : ""}
-                      </SelectItem>
-                    );
-                  })
-                )}
-              </SelectContent>
-            </Select>
-          </Field>
+          <FieldRHF
+            label="Locatário *"
+            className="sm:col-span-2"
+            error={errors.locatario_id?.message}
+          >
+            <Controller
+              name="locatario_id"
+              control={control}
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione um locatário" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(locatarios ?? []).length === 0 ? (
+                      <div className="px-2 py-3 text-sm text-muted-foreground">
+                        Cadastre um locatário primeiro.
+                      </div>
+                    ) : (
+                      (locatarios ?? []).map((l) => {
+                        const cnhVencida = !!l.cnh_validade && l.cnh_validade < dataInicio;
+                        return (
+                          <SelectItem key={l.id} value={l.id} disabled={cnhVencida}>
+                            {l.nome} ({l.cpf}){cnhVencida ? " — CNH vencida" : ""}
+                          </SelectItem>
+                        );
+                      })
+                    )}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </FieldRHF>
 
-          <Field label="Início *">
-            <Input
-              type="date"
-              value={form.data_inicio}
-              onChange={(e) => setForm({ ...form, data_inicio: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label="Fim *">
-            <Input
-              type="date"
-              value={form.data_fim}
-              onChange={(e) => setForm({ ...form, data_fim: e.target.value })}
-              required
-            />
-          </Field>
+          <FieldRHF label="Início *" error={errors.data_inicio?.message}>
+            <Input type="date" {...register("data_inicio")} />
+          </FieldRHF>
+          <FieldRHF label="Fim *" error={errors.data_fim?.message}>
+            <Input type="date" {...register("data_fim")} />
+          </FieldRHF>
 
-          <Field label="Valor semanal (R$) *">
-            <Input
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.valor_semanal}
-              onChange={(e) => setForm({ ...form, valor_semanal: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label="Caução (R$)">
-            <Input
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.caucao}
-              onChange={(e) => setForm({ ...form, caucao: e.target.value })}
-            />
-          </Field>
+          <FieldRHF label="Valor semanal (R$) *" error={errors.valor_semanal?.message}>
+            <Input type="number" step="0.01" min="0" {...register("valor_semanal")} />
+          </FieldRHF>
+          <FieldRHF label="Caução (R$)" error={errors.caucao?.message}>
+            <Input type="number" step="0.01" min="0" {...register("caucao")} />
+          </FieldRHF>
 
-          <Field label="Observações" className="sm:col-span-2">
-            <Textarea
-              rows={3}
-              value={form.observacoes}
-              onChange={(e) => setForm({ ...form, observacoes: e.target.value })}
-            />
-          </Field>
+          <FieldRHF
+            label="Observações"
+            className="sm:col-span-2"
+            error={errors.observacoes?.message}
+          >
+            <Textarea rows={3} {...register("observacoes")} />
+          </FieldRHF>
 
           <div className="sm:col-span-2 rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
             Serão geradas <b className="text-foreground">{semanas}</b> cobrança(s) semanal(is) de{" "}
-            <b className="text-foreground">{fmtBRL(Number(form.valor_semanal) || 0)}</b>.
+            <b className="text-foreground">{fmtBRL(Number(valorSemanalRaw) || 0)}</b>.
           </div>
 
           <DialogFooter className="sm:col-span-2">
@@ -723,23 +704,6 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
     <div>
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="font-medium">{value}</div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  children,
-  className = "",
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`space-y-1.5 ${className}`}>
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
     </div>
   );
 }

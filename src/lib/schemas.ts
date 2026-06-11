@@ -14,6 +14,24 @@ export const isPastISO = (iso: string | null | undefined) => {
 
 const onlyDigits = (s: string) => s.replace(/\D/g, "");
 
+/**
+ * Helper para campos opcionais vindos de formulário (RHF):
+ * trata "" e null como `null`, e exige um mínimo de caracteres
+ * quando preenchido. Útil em chassi, RG, e-mail etc.
+ */
+const optionalText = (min = 1, message?: string) =>
+  z.preprocess(
+    (v) =>
+      v === undefined || v === null ? null : typeof v === "string" && v.trim() === "" ? null : v,
+    z.string().trim().min(min, message).nullable(),
+  );
+
+const optionalEmail = z.preprocess(
+  (v) =>
+    v === undefined || v === null ? null : typeof v === "string" && v.trim() === "" ? null : v,
+  z.string().trim().email("E-mail inválido").nullable(),
+);
+
 const cpf = z
   .string()
   .transform(onlyDigits)
@@ -44,30 +62,59 @@ const moneyNonNeg = z
 
 /* ---------- domain schemas ---------- */
 
+const CNH_CATEGORIAS = ["A", "B", "AB", "AC", "AD", "AE"] as const;
+export const CNH_CATEGORIA_OPTIONS = CNH_CATEGORIAS;
+
 export const locatarioSchema = z.object({
   nome: z.string().trim().min(3, "Nome obrigatório"),
   cpf,
-  rg: z.string().trim().optional().nullable(),
-  cnh_numero: cnhNumero,
-  cnh_categoria: z.enum(["A", "B", "AB", "AC", "AD", "AE"], {
-    errorMap: () => ({ message: "Categoria de CNH inválida" }),
-  }),
-  cnh_validade: isoDate,
+  rg: optionalText(),
+  // CNH é opcional no cadastro; o contrato é quem exige
+  // validade > data_inicio via assertCnhValidaPara().
+  cnh_numero: z.preprocess(
+    (v) =>
+      v === undefined || v === null ? null : typeof v === "string" && v.trim() === "" ? null : v,
+    z
+      .string()
+      .transform(onlyDigits)
+      .refine((v) => v.length >= 9 && v.length <= 11, "CNH deve ter entre 9 e 11 dígitos")
+      .nullable(),
+  ),
+  cnh_categoria: z.preprocess(
+    (v) =>
+      v === undefined || v === null || v === ""
+        ? null
+        : typeof v === "string"
+          ? v.toUpperCase()
+          : v,
+    z.enum(CNH_CATEGORIAS).nullable(),
+  ),
+  cnh_validade: z.preprocess(
+    (v) => (v === undefined || v === null || v === "" ? null : v),
+    z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use AAAA-MM-DD)")
+      .nullable(),
+  ),
   telefone: z.string().trim().min(8, "Telefone inválido"),
-  email: z.string().trim().email("E-mail inválido").optional().nullable(),
-  endereco: z.string().trim().optional().nullable(),
+  email: optionalEmail,
+  endereco: optionalText(),
 });
 
 export const motoSchema = z.object({
   placa,
   marca_modelo: z.string().trim().min(2, "Modelo obrigatório"),
-  ano: z.coerce
-    .number()
-    .int()
-    .min(1980)
-    .max(new Date().getFullYear() + 1),
-  chassi: z.string().trim().min(5).optional().nullable(),
-  renavam: z.string().trim().optional().nullable(),
+  ano: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
+    z
+      .number()
+      .int()
+      .min(1980, "Ano inválido")
+      .max(new Date().getFullYear() + 1, "Ano inválido")
+      .nullable(),
+  ),
+  chassi: optionalText(5, "Chassi deve ter ao menos 5 caracteres"),
+  renavam: optionalText(),
   km_atual: z.coerce.number().int().min(0).default(0),
   status: z
     .enum(["disponivel", "alugada", "reservada", "manutencao", "inativa"])
@@ -82,7 +129,7 @@ export const contratoSchema = z
     data_fim: isoDate,
     valor_semanal: moneyPositive,
     caucao: moneyNonNeg.default(0),
-    observacoes: z.string().trim().optional().nullable(),
+    observacoes: optionalText(),
   })
   .refine((v) => v.data_fim > v.data_inicio, {
     path: ["data_fim"],

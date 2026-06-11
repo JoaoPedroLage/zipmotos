@@ -3,11 +3,22 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, ChevronRight, Wallet, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert, Tables } from "@/integrations/supabase/types";
+import { CNH_CATEGORIA_OPTIONS, locatarioSchema } from "@/lib/schemas";
+import { FieldRHF } from "@/components/form-field-rhf";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -358,23 +369,14 @@ function PagamentosLocatarioDialog({
   );
 }
 
-type FormState = {
-  nome: string;
-  cpf: string;
-  rg: string;
-  cnh_numero: string;
-  cnh_categoria: string;
-  cnh_validade: string;
-  telefone: string;
-  email: string;
-  endereco: string;
-};
-const emptyForm: FormState = {
+type LocatarioFormInput = z.input<typeof locatarioSchema>;
+
+const defaultLocatarioForm: LocatarioFormInput = {
   nome: "",
   cpf: "",
   rg: "",
   cnh_numero: "",
-  cnh_categoria: "",
+  cnh_categoria: null,
   cnh_validade: "",
   telefone: "",
   email: "",
@@ -391,42 +393,48 @@ function LocatarioFormDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState<FormState>(emptyForm);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm<LocatarioFormInput>({
+    resolver: zodResolver(locatarioSchema),
+    defaultValues: defaultLocatarioForm,
+  });
 
   useEffect(() => {
     if (locatario) {
-      setForm({
+      reset({
         nome: locatario.nome,
         cpf: locatario.cpf,
         rg: locatario.rg ?? "",
         cnh_numero: locatario.cnh_numero ?? "",
-        cnh_categoria: locatario.cnh_categoria ?? "",
+        cnh_categoria: (locatario.cnh_categoria as LocatarioFormInput["cnh_categoria"]) ?? null,
         cnh_validade: locatario.cnh_validade ?? "",
         telefone: locatario.telefone ?? "",
         email: locatario.email ?? "",
         endereco: locatario.endereco ?? "",
       });
     } else {
-      setForm(emptyForm);
+      reset(defaultLocatarioForm);
     }
-  }, [locatario, open]);
+  }, [locatario, open, reset]);
 
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (data: z.output<typeof locatarioSchema>) => {
       const payload: TablesInsert<"locatarios"> = {
-        nome: form.nome.trim(),
-        cpf: form.cpf.trim(),
-        rg: form.rg.trim() || null,
-        cnh_numero: form.cnh_numero.trim() || null,
-        cnh_categoria: form.cnh_categoria.trim() || null,
-        cnh_validade: form.cnh_validade || null,
-        telefone: form.telefone.trim() || null,
-        email: form.email.trim() || null,
-        endereco: form.endereco.trim() || null,
+        nome: data.nome,
+        cpf: data.cpf,
+        rg: data.rg,
+        cnh_numero: data.cnh_numero,
+        cnh_categoria: data.cnh_categoria,
+        cnh_validade: data.cnh_validade,
+        telefone: data.telefone,
+        email: data.email,
+        endereco: data.endereco,
       };
-      if (!payload.nome || !payload.cpf) {
-        throw new Error("Nome e CPF são obrigatórios");
-      }
       if (locatario) {
         const { error } = await supabase.from("locatarios").update(payload).eq("id", locatario.id);
         if (error) throw error;
@@ -443,6 +451,8 @@ function LocatarioFormDialog({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const onSubmit = handleSubmit((data) => save.mutate(data as z.output<typeof locatarioSchema>));
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -450,69 +460,54 @@ function LocatarioFormDialog({
           <DialogTitle>{locatario ? `Editar — ${locatario.nome}` : "Novo locatário"}</DialogTitle>
           <DialogDescription>Dados pessoais, contratos e vistorias da pessoa.</DialogDescription>
         </DialogHeader>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-          className="grid gap-4 sm:grid-cols-2"
-        >
-          <Field label="Nome *" className="sm:col-span-2">
-            <Input
-              value={form.nome}
-              onChange={(e) => setForm({ ...form, nome: e.target.value })}
-              required
+        <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
+          <FieldRHF label="Nome *" className="sm:col-span-2" error={errors.nome?.message}>
+            <Input {...register("nome")} />
+          </FieldRHF>
+          <FieldRHF label="CPF *" error={errors.cpf?.message}>
+            <Input {...register("cpf")} placeholder="000.000.000-00" />
+          </FieldRHF>
+          <FieldRHF label="RG" error={errors.rg?.message}>
+            <Input {...register("rg")} />
+          </FieldRHF>
+          <FieldRHF label="CNH nº" error={errors.cnh_numero?.message}>
+            <Input {...register("cnh_numero")} />
+          </FieldRHF>
+          <FieldRHF label="Categoria CNH" error={errors.cnh_categoria?.message}>
+            <Controller
+              name="cnh_categoria"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  value={(field.value as string | null) ?? ""}
+                  onValueChange={(v) => field.onChange(v || null)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CNH_CATEGORIA_OPTIONS.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             />
-          </Field>
-          <Field label="CPF *">
-            <Input
-              value={form.cpf}
-              onChange={(e) => setForm({ ...form, cpf: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label="RG">
-            <Input value={form.rg} onChange={(e) => setForm({ ...form, rg: e.target.value })} />
-          </Field>
-          <Field label="CNH nº">
-            <Input
-              value={form.cnh_numero}
-              onChange={(e) => setForm({ ...form, cnh_numero: e.target.value })}
-            />
-          </Field>
-          <Field label="Categoria CNH">
-            <Input
-              value={form.cnh_categoria}
-              maxLength={4}
-              onChange={(e) => setForm({ ...form, cnh_categoria: e.target.value })}
-            />
-          </Field>
-          <Field label="Validade CNH">
-            <Input
-              type="date"
-              value={form.cnh_validade}
-              onChange={(e) => setForm({ ...form, cnh_validade: e.target.value })}
-            />
-          </Field>
-          <Field label="Telefone">
-            <Input
-              value={form.telefone}
-              onChange={(e) => setForm({ ...form, telefone: e.target.value })}
-            />
-          </Field>
-          <Field label="E-mail" className="sm:col-span-2">
-            <Input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-            />
-          </Field>
-          <Field label="Endereço" className="sm:col-span-2">
-            <Input
-              value={form.endereco}
-              onChange={(e) => setForm({ ...form, endereco: e.target.value })}
-            />
-          </Field>
+          </FieldRHF>
+          <FieldRHF label="Validade CNH" error={errors.cnh_validade?.message}>
+            <Input type="date" {...register("cnh_validade")} />
+          </FieldRHF>
+          <FieldRHF label="Telefone *" error={errors.telefone?.message}>
+            <Input {...register("telefone")} />
+          </FieldRHF>
+          <FieldRHF label="E-mail" className="sm:col-span-2" error={errors.email?.message}>
+            <Input type="email" {...register("email")} />
+          </FieldRHF>
+          <FieldRHF label="Endereço" className="sm:col-span-2" error={errors.endereco?.message}>
+            <Input {...register("endereco")} />
+          </FieldRHF>
 
           <DialogFooter className="sm:col-span-2">
             <Button type="button" variant="outline" onClick={onClose}>
@@ -525,22 +520,5 @@ function LocatarioFormDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  children,
-  className = "",
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`space-y-1.5 ${className}`}>
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
-    </div>
   );
 }

@@ -3,11 +3,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert, Tables } from "@/integrations/supabase/types";
+import { motoSchema } from "@/lib/schemas";
+import { FieldRHF } from "@/components/form-field-rhf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -178,22 +182,15 @@ function MotosPage() {
   );
 }
 
-type FormState = {
-  placa: string;
-  marca_modelo: string;
-  ano: string;
-  chassi: string;
-  renavam: string;
-  km_atual: string;
-  status: string;
-};
-const emptyForm: FormState = {
+type MotoFormInput = z.input<typeof motoSchema>;
+
+const defaultMotoForm: MotoFormInput = {
   placa: "",
   marca_modelo: "",
-  ano: "",
+  ano: null as unknown as number, // input vazio
   chassi: "",
   renavam: "",
-  km_atual: "0",
+  km_atual: 0,
   status: "disponivel",
 };
 
@@ -207,38 +204,44 @@ function MotoFormDialog({
   onClose: () => void;
 }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState<FormState>(emptyForm);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm<MotoFormInput>({
+    resolver: zodResolver(motoSchema),
+    defaultValues: defaultMotoForm,
+  });
 
   useEffect(() => {
     if (moto) {
-      setForm({
+      reset({
         placa: moto.placa,
         marca_modelo: moto.marca_modelo,
-        ano: moto.ano?.toString() ?? "",
+        ano: moto.ano ?? (null as unknown as number),
         chassi: moto.chassi ?? "",
         renavam: moto.renavam ?? "",
-        km_atual: (moto.km_atual ?? 0).toString(),
-        status: moto.status,
+        km_atual: moto.km_atual ?? 0,
+        status: moto.status as MotoFormInput["status"],
       });
     } else {
-      setForm(emptyForm);
+      reset(defaultMotoForm);
     }
-  }, [moto, open]);
+  }, [moto, open, reset]);
 
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (data: z.output<typeof motoSchema>) => {
       const payload: TablesInsert<"motos"> = {
-        placa: form.placa.trim().toUpperCase(),
-        marca_modelo: form.marca_modelo.trim(),
-        ano: form.ano ? Number(form.ano) : null,
-        chassi: form.chassi.trim() || null,
-        renavam: form.renavam.trim() || null,
-        km_atual: form.km_atual ? Number(form.km_atual) : 0,
-        status: form.status,
+        placa: data.placa,
+        marca_modelo: data.marca_modelo,
+        ano: data.ano,
+        chassi: data.chassi,
+        renavam: data.renavam,
+        km_atual: data.km_atual,
+        status: data.status,
       };
-      if (!payload.placa || !payload.marca_modelo) {
-        throw new Error("Placa e marca/modelo são obrigatórios");
-      }
       if (moto) {
         const { error } = await supabase.from("motos").update(payload).eq("id", moto.id);
         if (error) throw error;
@@ -256,6 +259,8 @@ function MotoFormDialog({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const onSubmit = handleSubmit((data) => save.mutate(data as z.output<typeof motoSchema>));
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
@@ -263,68 +268,45 @@ function MotoFormDialog({
           <DialogTitle>{moto ? "Editar moto" : "Nova moto"}</DialogTitle>
           <DialogDescription>Informações do veículo da frota.</DialogDescription>
         </DialogHeader>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-          className="grid gap-4 sm:grid-cols-2"
-        >
-          <Field label="Placa *">
-            <Input
-              value={form.placa}
-              onChange={(e) => setForm({ ...form, placa: e.target.value })}
-              maxLength={10}
-              required
+        <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
+          <FieldRHF label="Placa *" error={errors.placa?.message}>
+            <Input maxLength={10} {...register("placa")} />
+          </FieldRHF>
+          <FieldRHF label="Marca / Modelo *" error={errors.marca_modelo?.message}>
+            <Input {...register("marca_modelo")} />
+          </FieldRHF>
+          <FieldRHF label="Ano" error={errors.ano?.message}>
+            <Input type="number" {...register("ano")} />
+          </FieldRHF>
+          <FieldRHF label="KM atual" error={errors.km_atual?.message}>
+            <Input type="number" {...register("km_atual")} />
+          </FieldRHF>
+          <FieldRHF label="Chassi" error={errors.chassi?.message}>
+            <Input {...register("chassi")} />
+          </FieldRHF>
+          <FieldRHF label="RENAVAM" error={errors.renavam?.message}>
+            <Input {...register("renavam")} />
+          </FieldRHF>
+          <FieldRHF label="Status" className="sm:col-span-2" error={errors.status?.message}>
+            <Controller
+              name="status"
+              control={control}
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUSES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {STATUS_LABEL[s]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             />
-          </Field>
-          <Field label="Marca / Modelo *">
-            <Input
-              value={form.marca_modelo}
-              onChange={(e) => setForm({ ...form, marca_modelo: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label="Ano">
-            <Input
-              type="number"
-              value={form.ano}
-              onChange={(e) => setForm({ ...form, ano: e.target.value })}
-            />
-          </Field>
-          <Field label="KM atual">
-            <Input
-              type="number"
-              value={form.km_atual}
-              onChange={(e) => setForm({ ...form, km_atual: e.target.value })}
-            />
-          </Field>
-          <Field label="Chassi">
-            <Input
-              value={form.chassi}
-              onChange={(e) => setForm({ ...form, chassi: e.target.value })}
-            />
-          </Field>
-          <Field label="RENAVAM">
-            <Input
-              value={form.renavam}
-              onChange={(e) => setForm({ ...form, renavam: e.target.value })}
-            />
-          </Field>
-          <Field label="Status" className="sm:col-span-2">
-            <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {STATUSES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          </FieldRHF>
 
           <DialogFooter className="sm:col-span-2">
             <Button type="button" variant="outline" onClick={onClose}>
@@ -337,22 +319,5 @@ function MotoFormDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({
-  label,
-  children,
-  className = "",
-}: {
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`space-y-1.5 ${className}`}>
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
-    </div>
   );
 }
