@@ -178,6 +178,63 @@ export type Database = {
           },
         ]
       }
+      lancamentos_financeiros: {
+        Row: {
+          categoria: string
+          contrato_id: string | null
+          created_at: string
+          created_by: string | null
+          data: string
+          deleted_at: string | null
+          descricao: string
+          id: string
+          moto_id: string | null
+          tipo: string
+          valor: number
+        }
+        Insert: {
+          categoria: string
+          contrato_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          deleted_at?: string | null
+          descricao: string
+          id?: string
+          moto_id?: string | null
+          tipo: string
+          valor: number
+        }
+        Update: {
+          categoria?: string
+          contrato_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          deleted_at?: string | null
+          descricao?: string
+          id?: string
+          moto_id?: string | null
+          tipo?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lancamentos_financeiros_contrato_id_fkey"
+            columns: ["contrato_id"]
+            isOneToOne: false
+            referencedRelation: "contratos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lancamentos_financeiros_moto_id_fkey"
+            columns: ["moto_id"]
+            isOneToOne: false
+            referencedRelation: "motos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       locatarios: {
         Row: {
           cnh_categoria: string | null
@@ -442,6 +499,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_fluxo_caixa: {
+        Args: { _fim: string; _inicio: string }
+        Returns: {
+          categoria: string
+          contrato_id: string
+          data: string
+          descricao: string
+          moto_id: string
+          origem: string
+          origem_id: string
+          tipo: string
+          valor: number
+        }[]
+      }
+      get_saldo_caixa: { Args: { _ate?: string }; Returns: number }
       has_app_access: { Args: { _user_id: string }; Returns: boolean }
       has_role: {
         Args: {
