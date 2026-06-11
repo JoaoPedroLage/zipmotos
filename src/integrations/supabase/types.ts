@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          actor_id: string | null
+          after_data: Json | null
+          before_data: Json | null
+          diff_keys: string[] | null
+          id: number
+          occurred_at: string
+          operation: string
+          row_id: string | null
+          table_name: string
+        }
+        Insert: {
+          actor_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          diff_keys?: string[] | null
+          id?: number
+          occurred_at?: string
+          operation: string
+          row_id?: string | null
+          table_name: string
+        }
+        Update: {
+          actor_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          diff_keys?: string[] | null
+          id?: number
+          occurred_at?: string
+          operation?: string
+          row_id?: string | null
+          table_name?: string
+        }
+        Relationships: []
+      }
       cobrancas: {
         Row: {
           contrato_id: string
@@ -397,6 +433,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      has_app_access: { Args: { _user_id: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
