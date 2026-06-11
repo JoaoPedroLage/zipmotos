@@ -13,7 +13,8 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { ALLOWED_IMAGE_MIME, MAX_UPLOAD_BYTES, assertArquivoImagemValido } from "@/lib/schemas";
+import { assertArquivoImagemValido } from "@/lib/schemas";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -570,36 +571,42 @@ export function NovaVistoriaDialog({
                 {FOTOS_PREDEF.filter((f) => fotosPredef[f.key]).length}/{FOTOS_PREDEF.length}
               </span>
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {FOTOS_PREDEF.map((f) => {
                 const file = fotosPredef[f.key];
+                const done = !!file;
                 return (
-                  <div
+                  <label
                     key={f.key}
-                    className="flex items-center gap-2 rounded-md border border-border/60 p-2"
+                    className={cn(
+                      "relative flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed p-3 text-center transition-colors",
+                      done
+                        ? "border-primary/50 bg-primary/5"
+                        : "border-border hover:border-primary/40 active:bg-muted",
+                    )}
                   >
-                    <ImageIcon
-                      className={`h-4 w-4 shrink-0 ${file ? "text-primary" : "text-muted-foreground"}`}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="sr-only"
+                      onChange={(e) =>
+                        setFotosPredef((prev) => ({
+                          ...prev,
+                          [f.key]: e.target.files?.[0] ?? null,
+                        }))
+                      }
                     />
-                    <div className="min-w-0 flex-1">
-                      <Label className="text-xs">{f.label}</Label>
-                      <Input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="h-8 text-xs"
-                        onChange={(e) =>
-                          setFotosPredef((prev) => ({
-                            ...prev,
-                            [f.key]: e.target.files?.[0] ?? null,
-                          }))
-                        }
-                      />
-                      {file && (
-                        <p className="truncate text-[10px] text-muted-foreground">{file.name}</p>
-                      )}
-                    </div>
-                  </div>
+                    {done ? (
+                      <CheckCircle2 className="h-5 w-5 text-primary" />
+                    ) : (
+                      <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                    )}
+                    <span className="text-xs font-medium leading-tight">{f.label}</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {done ? "tocar para trocar" : "tocar para tirar foto"}
+                    </span>
+                  </label>
                 );
               })}
             </div>
@@ -610,7 +617,9 @@ export function NovaVistoriaDialog({
                 <Input
                   type="file"
                   accept="image/*"
+                  capture="environment"
                   multiple
+                  className="h-11"
                   onChange={(e) => setFotosExtras(e.target.files ? Array.from(e.target.files) : [])}
                 />
                 <Upload className="h-4 w-4 text-muted-foreground" />

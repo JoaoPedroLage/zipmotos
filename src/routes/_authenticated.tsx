@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Outlet, Link, redirect, useRouter } from "@tanstack/react-router";
-import { LayoutDashboard, Bike, Users, Settings, Wallet, LogOut, Menu, X } from "lucide-react";
+import { LayoutDashboard, Bike, Users, Settings, Wallet, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { ZipLogo } from "@/components/zip-logo";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
-    // getUser() revalida o token junto ao servidor de Auth; getSession() apenas
-    // lê do storage e pode aceitar um JWT expirado/revogado.
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) {
       throw redirect({
@@ -24,15 +23,14 @@ export const Route = createFileRoute("/_authenticated")({
 const NAV = [
   { to: "/", label: "Painel", icon: LayoutDashboard },
   { to: "/motos", label: "Motos", icon: Bike },
-  { to: "/locatarios", label: "Locatários", icon: Users },
-  { to: "/financeiro", label: "Financeiro", icon: Wallet },
-  { to: "/configuracoes", label: "Configurações", icon: Settings },
+  { to: "/locatarios", label: "Pessoas", icon: Users },
+  { to: "/financeiro", label: "Caixa", icon: Wallet },
+  { to: "/configuracoes", label: "Config", icon: Settings },
 ] as const;
 
 function AppShell() {
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
@@ -47,46 +45,32 @@ function AppShell() {
     <div className="min-h-screen bg-background text-foreground">
       {/* Top bar */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
-        <div className="flex h-14 items-center justify-between px-4 lg:px-6">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              onClick={() => setOpen((v) => !v)}
-              aria-label="Menu"
-            >
-              {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </Button>
-            <div className="flex items-center gap-2">
-              <span className="inline-block h-2 w-2 rounded-full bg-primary" />
-              <span className="text-base font-semibold tracking-tight">ZIPMOTOS</span>
-            </div>
-          </div>
+        <div className="flex h-14 items-center justify-between gap-3 px-4 lg:px-6">
+          <Link to="/" className="flex items-center">
+            <ZipLogo size={28} />
+          </Link>
           <div className="flex items-center gap-3 text-sm">
-            {email && <span className="hidden text-muted-foreground sm:inline">{email}</span>}
-            <Button variant="outline" size="sm" onClick={handleLogout}>
+            {email && (
+              <span className="hidden text-muted-foreground sm:inline truncate max-w-[180px]">
+                {email}
+              </span>
+            )}
+            <Button variant="outline" size="sm" onClick={handleLogout} className="h-9">
               <LogOut className="mr-2 h-4 w-4" />
-              Sair
+              <span className="hidden sm:inline">Sair</span>
             </Button>
           </div>
         </div>
       </header>
 
       <div className="flex">
-        {/* Sidebar */}
-        <aside
-          className={cn(
-            "fixed inset-y-0 left-0 top-14 z-20 w-60 border-r border-border bg-background transition-transform lg:sticky lg:translate-x-0",
-            open ? "translate-x-0" : "-translate-x-full",
-          )}
-        >
+        {/* Sidebar — apenas desktop */}
+        <aside className="sticky top-14 z-20 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 border-r border-border bg-background lg:block">
           <nav className="flex flex-col gap-1 p-3">
             {NAV.map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
-                onClick={() => setOpen(false)}
                 className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 activeOptions={{ exact: to === "/" }}
                 activeProps={{
@@ -95,23 +79,56 @@ function AppShell() {
                 }}
               >
                 <Icon className="h-4 w-4" />
-                {label}
+                {to === "/locatarios"
+                  ? "Locatários"
+                  : to === "/financeiro"
+                    ? "Financeiro"
+                    : to === "/configuracoes"
+                      ? "Configurações"
+                      : label}
               </Link>
             ))}
           </nav>
         </aside>
 
-        {open && (
-          <div
-            className="fixed inset-0 top-14 z-10 bg-black/50 lg:hidden"
-            onClick={() => setOpen(false)}
-          />
-        )}
-
-        <main className="flex-1 min-w-0 p-4 lg:p-8">
+        <main
+          className={cn(
+            "flex-1 min-w-0 p-4 lg:p-8",
+            // espaço para o bottom nav no mobile
+            "pb-[calc(4.5rem+env(safe-area-inset-bottom,0))] lg:pb-8",
+          )}
+        >
           <Outlet />
         </main>
       </div>
+
+      {/* Bottom nav — mobile/tablet */}
+      <nav
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur lg:hidden",
+          "pb-[env(safe-area-inset-bottom,0)]",
+        )}
+        aria-label="Navegação principal"
+      >
+        <ul className="grid grid-cols-5">
+          {NAV.map(({ to, label, icon: Icon }) => (
+            <li key={to}>
+              <Link
+                to={to}
+                className="flex h-16 min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground transition-colors active:bg-muted"
+                activeOptions={{ exact: to === "/" }}
+                activeProps={{
+                  className:
+                    "flex h-16 flex-col items-center justify-center gap-1 text-[11px] text-primary font-medium",
+                }}
+              >
+                <Icon className="h-5 w-5" />
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }
