@@ -16,6 +16,11 @@ dist-ssr
 .nitro
 *.local
 
+# Env files (anon key is public by design, but RLS must protect data)
+.env
+.env.*
+!.env.example
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

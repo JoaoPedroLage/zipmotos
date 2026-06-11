@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Plus,
-  FileText,
-  CheckCircle2,
-  XCircle,
-  Trash2,
-  Download,
-} from "lucide-react";
+import { Plus, FileText, CheckCircle2, XCircle, Trash2, Download } from "lucide-react";
 import { generateContratoPDF } from "@/lib/contrato-pdf";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, TablesInsert } from "@/integrations/supabase/types";
+import { assertCnhValidaPara, contratoSchema } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,7 +67,7 @@ const STATUS_VARIANT: Record<string, "default" | "outline" | "secondary" | "dest
 };
 
 const fmtBRL = (v: number | null | undefined) =>
-  (Number(v ?? 0)).toLocaleString("pt-BR", {
+  Number(v ?? 0).toLocaleString("pt-BR", {
     style: "currency",
     currency: "BRL",
   });
@@ -91,9 +85,7 @@ function ContratosPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("contratos")
-        .select(
-          "*, moto:motos(id, placa, marca_modelo), locatario:locatarios(id, nome, cpf)",
-        )
+        .select("*, moto:motos(id, placa, marca_modelo), locatario:locatarios(id, nome, cpf)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as unknown as ContratoRow[];
@@ -103,22 +95,13 @@ function ContratosPage() {
   const del = useMutation({
     mutationFn: async (row: ContratoRow) => {
       // Apaga cobranças primeiro (sem FK definida no schema)
-      const { error: e1 } = await supabase
-        .from("cobrancas")
-        .delete()
-        .eq("contrato_id", row.id);
+      const { error: e1 } = await supabase.from("cobrancas").delete().eq("contrato_id", row.id);
       if (e1) throw e1;
-      const { error: e2 } = await supabase
-        .from("contratos")
-        .delete()
-        .eq("id", row.id);
+      const { error: e2 } = await supabase.from("contratos").delete().eq("id", row.id);
       if (e2) throw e2;
       // Libera a moto se estava alugada por este contrato
       if (row.moto?.id) {
-        await supabase
-          .from("motos")
-          .update({ status: "disponivel" })
-          .eq("id", row.moto.id);
+        await supabase.from("motos").update({ status: "disponivel" }).eq("id", row.moto.id);
       }
     },
     onSuccess: () => {
@@ -136,9 +119,7 @@ function ContratosPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Contratos</h1>
-          <p className="text-sm text-muted-foreground">
-            Locações ativas, pendentes e encerradas.
-          </p>
+          <p className="text-sm text-muted-foreground">Locações ativas, pendentes e encerradas.</p>
         </div>
         <Button onClick={() => setCreating(true)}>
           <Plus className="mr-2 h-4 w-4" />
@@ -178,9 +159,7 @@ function ContratosPage() {
                   </td>
                   <td className="px-4 py-2">
                     <div className="font-mono">{c.moto?.placa ?? "—"}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {c.moto?.marca_modelo}
-                    </div>
+                    <div className="text-xs text-muted-foreground">{c.moto?.marca_modelo}</div>
                   </td>
                   <td className="px-4 py-2 text-xs">
                     {fmtDate(c.data_inicio)}
@@ -218,23 +197,17 @@ function ContratosPage() {
         </div>
       )}
 
-      <NovoContratoDialog
-        open={creating}
-        onClose={() => setCreating(false)}
-      />
+      <NovoContratoDialog open={creating} onClose={() => setCreating(false)} />
 
-      <ContratoDetailDialog
-        contrato={detail}
-        onClose={() => setDetail(null)}
-      />
+      <ContratoDetailDialog contrato={detail} onClose={() => setDetail(null)} />
 
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir contrato?</AlertDialogTitle>
             <AlertDialogDescription>
-              Todas as cobranças do contrato serão removidas e a moto voltará para
-              “disponível”. Esta ação não pode ser desfeita.
+              Todas as cobranças do contrato serão removidas e a moto voltará para “disponível”.
+              Esta ação não pode ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -274,9 +247,7 @@ const addDaysISO = (iso: string, days: number) => {
 };
 const diffDays = (a: string, b: string) =>
   Math.round(
-    (new Date(b + "T00:00:00").getTime() -
-      new Date(a + "T00:00:00").getTime()) /
-      86400000,
+    (new Date(b + "T00:00:00").getTime() - new Date(a + "T00:00:00").getTime()) / 86400000,
   );
 
 export function NovoContratoDialog({
@@ -334,7 +305,7 @@ export function NovoContratoDialog({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("locatarios")
-        .select("id, nome, cpf")
+        .select("id, nome, cpf, cnh_validade")
         .order("nome");
       if (error) throw error;
       return data;
@@ -349,24 +320,36 @@ export function NovoContratoDialog({
 
   const save = useMutation({
     mutationFn: async () => {
-      const valor = Number(form.valor_semanal);
-      if (!form.moto_id) throw new Error("Selecione uma moto");
-      if (!form.locatario_id) throw new Error("Selecione um locatário");
-      if (!form.data_inicio || !form.data_fim)
-        throw new Error("Datas obrigatórias");
-      if (diffDays(form.data_inicio, form.data_fim) <= 0)
-        throw new Error("Data fim deve ser depois da data início");
-      if (!valor || valor <= 0) throw new Error("Informe o valor semanal");
-
-      const payload: TablesInsert<"contratos"> = {
+      // Validação estrutural com Zod (substitui checks manuais)
+      const parsed = contratoSchema.safeParse({
         moto_id: form.moto_id,
         locatario_id: form.locatario_id,
         data_inicio: form.data_inicio,
         data_fim: form.data_fim,
-        valor_semanal: valor,
-        caucao: Number(form.caucao) || 0,
-        observacoes: form.observacoes.trim() || null,
-        status: "ativo",
+        valor_semanal: form.valor_semanal,
+        caucao: form.caucao,
+        observacoes: form.observacoes,
+      });
+      if (!parsed.success) {
+        throw new Error(parsed.error.issues[0]?.message ?? "Dados inválidos");
+      }
+      const data = parsed.data;
+
+      // Regra de negócio: CNH não pode estar vencida na data de início
+      const locatario = (locatarios ?? []).find((l) => l.id === data.locatario_id);
+      assertCnhValidaPara(locatario?.cnh_validade, data.data_inicio);
+
+      const payload: TablesInsert<"contratos"> = {
+        moto_id: data.moto_id,
+        locatario_id: data.locatario_id,
+        data_inicio: data.data_inicio,
+        data_fim: data.data_fim,
+        valor_semanal: data.valor_semanal,
+        caucao: data.caucao ?? 0,
+        observacoes: data.observacoes ?? null,
+        // Nasce pendente_vistoria; vira "ativo" quando a vistoria de
+        // entrega é registrada com ciência do locatário.
+        status: "pendente_vistoria",
       };
 
       const { data: contrato, error } = await supabase
@@ -376,13 +359,14 @@ export function NovoContratoDialog({
         .single();
       if (error) throw error;
 
-      // Gera cobranças semanais
+      // Gera cobranças semanais (status "aguardando" até a vistoria de entrega
+      // liberá-las para "pendente").
       const cobrancas: TablesInsert<"cobrancas">[] = [];
       for (let i = 0; i < semanas; i++) {
         cobrancas.push({
           contrato_id: contrato.id,
-          data_vencimento: addDaysISO(form.data_inicio, i * 7),
-          valor,
+          data_vencimento: addDaysISO(data.data_inicio, i * 7),
+          valor: data.valor_semanal,
           status: "aguardando",
         });
       }
@@ -391,11 +375,11 @@ export function NovoContratoDialog({
         if (eC) throw eC;
       }
 
-      // Marca moto como alugada
+      // Reserva a moto (somente vai para "alugada" após vistoria de entrega).
       const { error: eM } = await supabase
         .from("motos")
-        .update({ status: "alugada" })
-        .eq("id", form.moto_id);
+        .update({ status: "reservada" })
+        .eq("id", data.moto_id);
       if (eM) throw eM;
 
       return contrato;
@@ -415,9 +399,7 @@ export function NovoContratoDialog({
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Novo contrato</DialogTitle>
-          <DialogDescription>
-            As cobranças semanais são geradas automaticamente.
-          </DialogDescription>
+          <DialogDescription>As cobranças semanais são geradas automaticamente.</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
@@ -427,10 +409,7 @@ export function NovoContratoDialog({
           className="grid gap-4 sm:grid-cols-2"
         >
           <Field label="Moto *" className="sm:col-span-2">
-            <Select
-              value={form.moto_id}
-              onValueChange={(v) => setForm({ ...form, moto_id: v })}
-            >
+            <Select value={form.moto_id} onValueChange={(v) => setForm({ ...form, moto_id: v })}>
               <SelectTrigger>
                 <SelectValue placeholder="Selecione uma moto disponível" />
               </SelectTrigger>
@@ -464,11 +443,14 @@ export function NovoContratoDialog({
                     Cadastre um locatário primeiro.
                   </div>
                 ) : (
-                  (locatarios ?? []).map((l) => (
-                    <SelectItem key={l.id} value={l.id}>
-                      {l.nome} ({l.cpf})
-                    </SelectItem>
-                  ))
+                  (locatarios ?? []).map((l) => {
+                    const cnhVencida = !!l.cnh_validade && l.cnh_validade < form.data_inicio;
+                    return (
+                      <SelectItem key={l.id} value={l.id} disabled={cnhVencida}>
+                        {l.nome} ({l.cpf}){cnhVencida ? " — CNH vencida" : ""}
+                      </SelectItem>
+                    );
+                  })
                 )}
               </SelectContent>
             </Select>
@@ -478,9 +460,7 @@ export function NovoContratoDialog({
             <Input
               type="date"
               value={form.data_inicio}
-              onChange={(e) =>
-                setForm({ ...form, data_inicio: e.target.value })
-              }
+              onChange={(e) => setForm({ ...form, data_inicio: e.target.value })}
               required
             />
           </Field>
@@ -499,9 +479,7 @@ export function NovoContratoDialog({
               step="0.01"
               min="0"
               value={form.valor_semanal}
-              onChange={(e) =>
-                setForm({ ...form, valor_semanal: e.target.value })
-              }
+              onChange={(e) => setForm({ ...form, valor_semanal: e.target.value })}
               required
             />
           </Field>
@@ -519,19 +497,13 @@ export function NovoContratoDialog({
             <Textarea
               rows={3}
               value={form.observacoes}
-              onChange={(e) =>
-                setForm({ ...form, observacoes: e.target.value })
-              }
+              onChange={(e) => setForm({ ...form, observacoes: e.target.value })}
             />
           </Field>
 
           <div className="sm:col-span-2 rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-            Serão geradas <b className="text-foreground">{semanas}</b> cobrança(s)
-            semanal(is) de{" "}
-            <b className="text-foreground">
-              {fmtBRL(Number(form.valor_semanal) || 0)}
-            </b>
-            .
+            Serão geradas <b className="text-foreground">{semanas}</b> cobrança(s) semanal(is) de{" "}
+            <b className="text-foreground">{fmtBRL(Number(form.valor_semanal) || 0)}</b>.
           </div>
 
           <DialogFooter className="sm:col-span-2">
@@ -577,13 +549,7 @@ function ContratoDetailDialog({
   });
 
   const setStatus = useMutation({
-    mutationFn: async ({
-      id,
-      status,
-    }: {
-      id: string;
-      status: "pago" | "aguardando";
-    }) => {
+    mutationFn: async ({ id, status }: { id: string; status: "pago" | "aguardando" }) => {
       const { error } = await supabase
         .from("cobrancas")
         .update({
@@ -609,10 +575,7 @@ function ContratoDetailDialog({
         .eq("id", contrato.id);
       if (error) throw error;
       if (contrato.moto?.id) {
-        await supabase
-          .from("motos")
-          .update({ status: "disponivel" })
-          .eq("id", contrato.moto.id);
+        await supabase.from("motos").update({ status: "disponivel" }).eq("id", contrato.moto.id);
       }
     },
     onSuccess: () => {
@@ -627,8 +590,7 @@ function ContratoDetailDialog({
 
   if (!contrato) return null;
 
-  const isOverdue = (c: Cobranca) =>
-    c.status === "aguardando" && c.data_vencimento < todayISO();
+  const isOverdue = (c: Cobranca) => c.status === "aguardando" && c.data_vencimento < todayISO();
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -645,10 +607,7 @@ function ContratoDetailDialog({
           <Info label="Fim" value={fmtDate(contrato.data_fim)} />
           <Info label="Semanal" value={fmtBRL(contrato.valor_semanal)} />
           <Info label="Caução" value={fmtBRL(contrato.caucao)} />
-          <Info
-            label="Status"
-            value={STATUS_LABEL[contrato.status] ?? contrato.status}
-          />
+          <Info label="Status" value={STATUS_LABEL[contrato.status] ?? contrato.status} />
           <Info
             label="Moto"
             value={`${contrato.moto?.placa ?? "—"} ${contrato.moto?.marca_modelo ?? ""}`}
@@ -719,9 +678,7 @@ function ContratoDetailDialog({
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() =>
-                              setStatus.mutate({ id: c.id, status: "pago" })
-                            }
+                            onClick={() => setStatus.mutate({ id: c.id, status: "pago" })}
                           >
                             <CheckCircle2 className="mr-1 h-4 w-4" />
                             Marcar pago

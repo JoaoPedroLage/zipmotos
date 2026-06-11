@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { ALLOWED_IMAGE_MIME, MAX_UPLOAD_BYTES, assertArquivoImagemValido } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,10 +63,12 @@ type ContratoOpt = Pick<Contrato, "id" | "status"> & {
 };
 
 type VistoriaRow = Vistoria & {
-  contrato: (Pick<Contrato, "id" | "status"> & {
-    moto: Pick<Moto, "placa" | "marca_modelo"> | null;
-    locatario: Pick<Locatario, "nome"> | null;
-  }) | null;
+  contrato:
+    | (Pick<Contrato, "id" | "status"> & {
+        moto: Pick<Moto, "placa" | "marca_modelo"> | null;
+        locatario: Pick<Locatario, "nome"> | null;
+      })
+    | null;
 };
 
 const TIPO_LABEL: Record<string, string> = {
@@ -124,9 +127,7 @@ function VistoriasPage() {
         .select("storage_path")
         .eq("vistoria_id", id);
       if (fotos && fotos.length) {
-        await supabase.storage
-          .from("vistorias")
-          .remove(fotos.map((f) => f.storage_path));
+        await supabase.storage.from("vistorias").remove(fotos.map((f) => f.storage_path));
       }
       await supabase.from("vistoria_fotos").delete().eq("vistoria_id", id);
       const { error } = await supabase.from("vistorias").delete().eq("id", id);
@@ -204,18 +205,10 @@ function VistoriasPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDetailId(v.id)}
-                      >
+                      <Button variant="ghost" size="sm" onClick={() => setDetailId(v.id)}>
                         Detalhes
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteId(v.id)}
-                      >
+                      <Button variant="ghost" size="icon" onClick={() => setDeleteId(v.id)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </td>
@@ -228,10 +221,7 @@ function VistoriasPage() {
       </div>
 
       <NovaVistoriaDialog open={newOpen} onOpenChange={setNewOpen} />
-      <VistoriaDetailDialog
-        id={detailId}
-        onOpenChange={(o) => !o && setDetailId(null)}
-      />
+      <VistoriaDetailDialog id={detailId} onOpenChange={(o) => !o && setDetailId(null)} />
 
       <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
         <AlertDialogContent>
@@ -243,9 +233,7 @@ function VistoriasPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => deleteId && deleteMut.mutate(deleteId)}
-            >
+            <AlertDialogAction onClick={() => deleteId && deleteMut.mutate(deleteId)}>
               Remover
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -303,9 +291,7 @@ export function NovaVistoriaDialog({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("contratos")
-        .select(
-          "id, status, moto:motos(placa, marca_modelo), locatario:locatarios(nome)",
-        )
+        .select("id, status, moto:motos(placa, marca_modelo), locatario:locatarios(nome)")
         .in("status", ["pendente_vistoria", "ativo"])
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -323,6 +309,24 @@ export function NovaVistoriaDialog({
     if (!contratoId) {
       toast.error("Selecione um contrato");
       return;
+    }
+    // Regras de negócio: ciência sempre obrigatória; entrega exige as 7 fotos.
+    if (!ciencia) {
+      toast.error("É obrigatório registrar a ciência do locatário");
+      return;
+    }
+    if (tipo === "entrega") {
+      const faltando = FOTOS_PREDEF.filter((f) => !fotosPredef[f.key]);
+      if (faltando.length) {
+        toast.error(`Fotos obrigatórias faltando: ${faltando.map((f) => f.label).join(", ")}`);
+        return;
+      }
+    } else if (tipo === "devolucao") {
+      const enviadas = FOTOS_PREDEF.filter((f) => fotosPredef[f.key]).length + fotosExtras.length;
+      if (enviadas < 3) {
+        toast.error("Vistoria de devolução exige pelo menos 3 fotos do estado de devolução");
+        return;
+      }
     }
     setSaving(true);
     try {
@@ -350,13 +354,15 @@ export function NovaVistoriaDialog({
         .single();
       if (vErr) throw vErr;
 
-      // 2. upload das fotos (uma a uma para detectar falhas)
-      const ALLOWED_TYPES: Record<string, string> = {
+      // 2. upload das fotos (uma a uma para detectar falhas).
+      // Limites centralizados em @/lib/schemas.
+      const MIME_TO_EXT: Record<string, string> = {
         "image/jpeg": "jpg",
         "image/png": "png",
         "image/webp": "webp",
+        "image/heic": "heic",
+        "image/heif": "heif",
       };
-      const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
       const uploaded: { path: string; legenda: string }[] = [];
       const allFiles: { file: File; legenda: string }[] = [
         ...FOTOS_PREDEF.flatMap((f) => {
@@ -366,22 +372,18 @@ export function NovaVistoriaDialog({
         ...fotosExtras.map((file) => ({ file, legenda: "Extra" })),
       ];
       for (const { file, legenda } of allFiles) {
-        if (!ALLOWED_TYPES[file.type]) {
-          toast.error(`${file.name}: tipo não permitido (use JPG, PNG ou WEBP).`);
+        try {
+          assertArquivoImagemValido(file);
+        } catch (e) {
+          toast.error(`${file.name}: ${(e as Error).message}`);
           continue;
         }
-        if (file.size > MAX_BYTES) {
-          toast.error(`${file.name}: arquivo maior que 10 MB.`);
-          continue;
-        }
-        const ext = ALLOWED_TYPES[file.type];
+        const ext = MIME_TO_EXT[file.type] ?? "bin";
         const path = `${vist.id}/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("vistorias")
-          .upload(path, file, {
-            contentType: file.type,
-            upsert: false,
-          });
+        const { error: upErr } = await supabase.storage.from("vistorias").upload(path, file, {
+          contentType: file.type,
+          upsert: false,
+        });
         if (upErr) {
           toast.error(`Falha ao subir ${file.name}: ${upErr.message}`);
           continue;
@@ -415,10 +417,7 @@ export function NovaVistoriaDialog({
           .eq("id", contratoId)
           .single();
         if (contratoFull?.moto_id) {
-          await supabase
-            .from("motos")
-            .update({ status: "alugada" })
-            .eq("id", contratoFull.moto_id);
+          await supabase.from("motos").update({ status: "alugada" }).eq("id", contratoFull.moto_id);
         }
 
         // cobranças aguardando -> pendente
@@ -436,10 +435,7 @@ export function NovaVistoriaDialog({
           .select("moto_id")
           .eq("id", contratoId)
           .single();
-        await supabase
-          .from("contratos")
-          .update({ status: "encerrado" })
-          .eq("id", contratoId);
+        await supabase.from("contratos").update({ status: "encerrado" }).eq("id", contratoId);
         if (contratoFull?.moto_id) {
           await supabase
             .from("motos")
@@ -467,9 +463,7 @@ export function NovaVistoriaDialog({
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Nova vistoria</DialogTitle>
-          <DialogDescription>
-            Checklist e fotos do estado da moto.
-          </DialogDescription>
+          <DialogDescription>Checklist e fotos do estado da moto.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -497,10 +491,7 @@ export function NovaVistoriaDialog({
 
             <div className="space-y-1.5">
               <Label>Tipo</Label>
-              <Select
-                value={tipo}
-                onValueChange={(v) => setTipo(v as "entrega" | "devolucao")}
-              >
+              <Select value={tipo} onValueChange={(v) => setTipo(v as "entrega" | "devolucao")}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -513,11 +504,7 @@ export function NovaVistoriaDialog({
 
             <div className="space-y-1.5">
               <Label>Data</Label>
-              <Input
-                type="date"
-                value={data}
-                onChange={(e) => setData(e.target.value)}
-              />
+              <Input type="date" value={data} onChange={(e) => setData(e.target.value)} />
             </div>
 
             <div className="space-y-1.5">
@@ -580,9 +567,7 @@ export function NovaVistoriaDialog({
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium">Fotos obrigatórias</p>
               <span className="text-xs text-muted-foreground">
-                {
-                  FOTOS_PREDEF.filter((f) => fotosPredef[f.key]).length
-                }/{FOTOS_PREDEF.length}
+                {FOTOS_PREDEF.filter((f) => fotosPredef[f.key]).length}/{FOTOS_PREDEF.length}
               </span>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -611,9 +596,7 @@ export function NovaVistoriaDialog({
                         }
                       />
                       {file && (
-                        <p className="truncate text-[10px] text-muted-foreground">
-                          {file.name}
-                        </p>
+                        <p className="truncate text-[10px] text-muted-foreground">{file.name}</p>
                       )}
                     </div>
                   </div>
@@ -628,18 +611,12 @@ export function NovaVistoriaDialog({
                   type="file"
                   accept="image/*"
                   multiple
-                  onChange={(e) =>
-                    setFotosExtras(
-                      e.target.files ? Array.from(e.target.files) : [],
-                    )
-                  }
+                  onChange={(e) => setFotosExtras(e.target.files ? Array.from(e.target.files) : [])}
                 />
                 <Upload className="h-4 w-4 text-muted-foreground" />
               </div>
               {fotosExtras.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {fotosExtras.length} extra(s)
-                </p>
+                <p className="text-xs text-muted-foreground">{fotosExtras.length} extra(s)</p>
               )}
             </div>
           </div>
@@ -654,14 +631,12 @@ export function NovaVistoriaDialog({
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border p-3">
-            <Checkbox
-              checked={ciencia}
-              onCheckedChange={(c) => setCiencia(!!c)}
-            />
+            <Checkbox checked={ciencia} onCheckedChange={(c) => setCiencia(!!c)} />
             <span className="text-sm">
               Locatário deu ciência do estado da moto
               <span className="block text-xs text-muted-foreground">
-                Entrega: ativa contrato e marca moto como alugada. Devolução: encerra contrato e libera moto.
+                Entrega: ativa contrato e marca moto como alugada. Devolução: encerra contrato e
+                libera moto.
               </span>
             </span>
           </label>
@@ -735,8 +710,8 @@ export function VistoriaDetailDialog({
         <DialogHeader>
           <DialogTitle>Vistoria {vistoria && TIPO_LABEL[vistoria.tipo]}</DialogTitle>
           <DialogDescription>
-            {vistoria?.contrato?.moto?.placa} ·{" "}
-            {vistoria?.contrato?.locatario?.nome} · {fmtDate(vistoria?.data)}
+            {vistoria?.contrato?.moto?.placa} · {vistoria?.contrato?.locatario?.nome} ·{" "}
+            {fmtDate(vistoria?.data)}
           </DialogDescription>
         </DialogHeader>
 
@@ -773,9 +748,7 @@ export function VistoriaDetailDialog({
                 })}
               </div>
               {vistoria.checklist_notas && (
-                <p className="mt-2 text-muted-foreground">
-                  {vistoria.checklist_notas}
-                </p>
+                <p className="mt-2 text-muted-foreground">{vistoria.checklist_notas}</p>
               )}
             </div>
 
