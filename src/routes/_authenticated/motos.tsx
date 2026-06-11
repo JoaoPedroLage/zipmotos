@@ -55,7 +55,6 @@ function MotosPage() {
   const [editing, setEditing] = useState<Moto | null>(null);
   const [creating, setCreating] = useState(false);
   const [toDelete, setToDelete] = useState<Moto | null>(null);
-  
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["motos"],
@@ -71,11 +70,15 @@ function MotosPage() {
 
   const del = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("motos").delete().eq("id", id);
+      // Soft delete: preserva histórico de contratos/vistorias.
+      const { error } = await supabase
+        .from("motos")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Moto excluída");
+      toast.success("Moto arquivada");
       qc.invalidateQueries({ queryKey: ["motos"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       setToDelete(null);
@@ -88,9 +91,7 @@ function MotosPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Motos</h1>
-          <p className="text-sm text-muted-foreground">
-            Cadastro da frota.
-          </p>
+          <p className="text-sm text-muted-foreground">Cadastro da frota.</p>
         </div>
         <Button onClick={() => setCreating(true)}>
           <Plus className="mr-2 h-4 w-4" />
@@ -130,7 +131,6 @@ function MotosPage() {
                     <Badge variant="outline">{STATUS_LABEL[m.status] ?? m.status}</Badge>
                   </td>
                   <td className="px-4 py-2 text-right">
-
                     <Button variant="ghost" size="icon" onClick={() => setEditing(m)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
@@ -159,8 +159,8 @@ function MotosPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir moto?</AlertDialogTitle>
             <AlertDialogDescription>
-              A moto <span className="font-mono">{toDelete?.placa}</span> será removida.
-              Esta ação não pode ser desfeita.
+              A moto <span className="font-mono">{toDelete?.placa}</span> será removida. Esta ação
+              não pode ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -174,14 +174,9 @@ function MotosPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-
-
     </div>
   );
 }
-
-
 
 type FormState = {
   placa: string;
@@ -266,9 +261,7 @@ function MotoFormDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{moto ? "Editar moto" : "Nova moto"}</DialogTitle>
-          <DialogDescription>
-            Informações do veículo da frota.
-          </DialogDescription>
+          <DialogDescription>Informações do veículo da frota.</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
@@ -319,10 +312,7 @@ function MotoFormDialog({
             />
           </Field>
           <Field label="Status" className="sm:col-span-2">
-            <Select
-              value={form.status}
-              onValueChange={(v) => setForm({ ...form, status: v })}
-            >
+            <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>

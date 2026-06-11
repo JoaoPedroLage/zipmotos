@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert, Tables } from "@/integrations/supabase/types";
 import { generateContratoPDF } from "@/lib/contrato-pdf";
+import { exportLocatarioData } from "@/lib/lgpd.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,16 +97,22 @@ function LocatarioDetailPage() {
       const { count, error: cErr } = await supabase
         .from("contratos")
         .select("id", { count: "exact", head: true })
-        .eq("locatario_id", id);
+        .eq("locatario_id", id)
+        .in("status", ["pendente_vistoria", "ativo"]);
       if (cErr) throw cErr;
       if ((count ?? 0) > 0) {
-        throw new Error("Este locatário possui contratos vinculados e não pode ser excluído.");
+        throw new Error(
+          "Este locatário tem contrato em andamento — encerre antes de arquivar.",
+        );
       }
-      const { error } = await supabase.from("locatarios").delete().eq("id", id);
+      const { error } = await supabase
+        .from("locatarios")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Locatário excluído");
+      toast.success("Locatário arquivado");
       qc.invalidateQueries({ queryKey: ["locatarios"] });
       navigate({ to: "/locatarios" });
     },
@@ -152,14 +159,44 @@ function LocatarioDetailPage() {
             CPF {locatario.cpf}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setConfirmDelete(true)}
-        >
-          <Trash2 className="mr-2 h-4 w-4 text-destructive" />
-          Excluir
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              try {
+                const payload = await exportLocatarioData({
+                  data: { locatarioId: id },
+                });
+                const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                  type: "application/json",
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `lgpd-${locatario.cpf}-${new Date()
+                  .toISOString()
+                  .slice(0, 10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                toast.success("Export LGPD gerado");
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            }}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            Exportar (LGPD)
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <Trash2 className="mr-2 h-4 w-4 text-destructive" />
+            Arquivar
+          </Button>
+        </div>
       </div>
 
       <Tabs defaultValue="dados" className="space-y-4">
@@ -189,10 +226,11 @@ function LocatarioDetailPage() {
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir locatário?</AlertDialogTitle>
+            <AlertDialogTitle>Arquivar locatário?</AlertDialogTitle>
             <AlertDialogDescription>
-              {locatario.nome} será removido. Contratos vinculados podem
-              impedir a exclusão.
+              {locatario.nome} deixa de aparecer nas listagens, mas o
+              histórico (contratos, cobranças e vistorias) é preservado para
+              compliance. Contratos em andamento bloqueiam o arquivamento.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -201,7 +239,7 @@ function LocatarioDetailPage() {
               onClick={() => delMut.mutate()}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Excluir
+              Arquivar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

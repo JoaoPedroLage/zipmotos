@@ -33,7 +33,6 @@ export const Route = createFileRoute("/_authenticated/locatarios")({
   component: LocatariosPage,
 });
 
-
 type Locatario = Tables<"locatarios">;
 
 function LocatariosPage() {
@@ -47,10 +46,7 @@ function LocatariosPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["locatarios"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("locatarios")
-        .select("*")
-        .order("nome");
+      const { data, error } = await supabase.from("locatarios").select("*").order("nome");
       if (error) throw error;
       return data;
     },
@@ -58,19 +54,25 @@ function LocatariosPage() {
 
   const del = useMutation({
     mutationFn: async (id: string) => {
+      // Bloqueia se houver contrato ATIVO; histórico de contratos encerrados
+      // é preservado pelo soft delete e fica disponível para admin.
       const { count, error: cErr } = await supabase
         .from("contratos")
         .select("id", { count: "exact", head: true })
-        .eq("locatario_id", id);
+        .eq("locatario_id", id)
+        .in("status", ["pendente_vistoria", "ativo"]);
       if (cErr) throw cErr;
       if ((count ?? 0) > 0) {
-        throw new Error("Este locatário possui contratos vinculados e não pode ser excluído.");
+        throw new Error("Este locatário tem contrato em andamento — encerre antes de arquivar.");
       }
-      const { error } = await supabase.from("locatarios").delete().eq("id", id);
+      const { error } = await supabase
+        .from("locatarios")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Locatário excluído");
+      toast.success("Locatário arquivado");
       qc.invalidateQueries({ queryKey: ["locatarios"] });
       setToDelete(null);
     },
@@ -92,9 +94,7 @@ function LocatariosPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Locatários</h1>
-          <p className="text-sm text-muted-foreground">
-            Pessoas cadastradas para locação.
-          </p>
+          <p className="text-sm text-muted-foreground">Pessoas cadastradas para locação.</p>
         </div>
         <Button onClick={() => setCreating(true)}>
           <Plus className="mr-2 h-4 w-4" />
@@ -115,9 +115,7 @@ function LocatariosPage() {
         <div className="text-sm text-destructive">{(error as Error).message}</div>
       ) : filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-          {data?.length
-            ? "Nenhum resultado para a busca."
-            : "Nenhum locatário cadastrado."}
+          {data?.length ? "Nenhum resultado para a busca." : "Nenhum locatário cadastrado."}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
@@ -151,7 +149,12 @@ function LocatariosPage() {
                   </td>
                   <td className="px-4 py-2">{l.telefone ?? "—"}</td>
                   <td className="px-4 py-2 text-right">
-                    <Button variant="ghost" size="icon" onClick={() => setPagamentos(l)} title="Pagamentos">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setPagamentos(l)}
+                      title="Pagamentos"
+                    >
                       <Wallet className="h-4 w-4" />
                     </Button>
                     <Button variant="ghost" size="icon" onClick={() => setToDelete(l)}>
@@ -194,10 +197,7 @@ function LocatariosPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <PagamentosLocatarioDialog
-        locatario={pagamentos}
-        onClose={() => setPagamentos(null)}
-      />
+      <PagamentosLocatarioDialog locatario={pagamentos} onClose={() => setPagamentos(null)} />
     </div>
   );
 }
@@ -265,8 +265,7 @@ function PagamentosLocatarioDialog({
     .reduce((s, c) => s + Number(c.valor), 0);
   const emAberto = total - recebido;
 
-  const fmt = (v: number) =>
-    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const fmt = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   const statusVariant = (s: string) =>
     s === "pago" ? "default" : s === "atrasado" ? "destructive" : "secondary";
@@ -276,9 +275,7 @@ function PagamentosLocatarioDialog({
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>Pagamentos — {locatario?.nome}</DialogTitle>
-          <DialogDescription>
-            Cobranças de todos os contratos deste locatário.
-          </DialogDescription>
+          <DialogDescription>Cobranças de todos os contratos deste locatário.</DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-3 gap-3 text-sm">
@@ -431,10 +428,7 @@ function LocatarioFormDialog({
         throw new Error("Nome e CPF são obrigatórios");
       }
       if (locatario) {
-        const { error } = await supabase
-          .from("locatarios")
-          .update(payload)
-          .eq("id", locatario.id);
+        const { error } = await supabase.from("locatarios").update(payload).eq("id", locatario.id);
         if (error) throw error;
       } else {
         const { error } = await supabase.from("locatarios").insert(payload);
@@ -453,12 +447,8 @@ function LocatarioFormDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>
-            {locatario ? `Editar — ${locatario.nome}` : "Novo locatário"}
-          </DialogTitle>
-          <DialogDescription>
-            Dados pessoais, contratos e vistorias da pessoa.
-          </DialogDescription>
+          <DialogTitle>{locatario ? `Editar — ${locatario.nome}` : "Novo locatário"}</DialogTitle>
+          <DialogDescription>Dados pessoais, contratos e vistorias da pessoa.</DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(e) => {
@@ -482,10 +472,7 @@ function LocatarioFormDialog({
             />
           </Field>
           <Field label="RG">
-            <Input
-              value={form.rg}
-              onChange={(e) => setForm({ ...form, rg: e.target.value })}
-            />
+            <Input value={form.rg} onChange={(e) => setForm({ ...form, rg: e.target.value })} />
           </Field>
           <Field label="CNH nº">
             <Input
@@ -540,8 +527,6 @@ function LocatarioFormDialog({
     </Dialog>
   );
 }
-
-
 
 function Field({
   label,

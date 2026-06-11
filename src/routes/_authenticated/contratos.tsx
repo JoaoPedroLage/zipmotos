@@ -94,18 +94,20 @@ function ContratosPage() {
 
   const del = useMutation({
     mutationFn: async (row: ContratoRow) => {
-      // Apaga cobranças primeiro (sem FK definida no schema)
-      const { error: e1 } = await supabase.from("cobrancas").delete().eq("contrato_id", row.id);
-      if (e1) throw e1;
-      const { error: e2 } = await supabase.from("contratos").delete().eq("id", row.id);
-      if (e2) throw e2;
-      // Libera a moto se estava alugada por este contrato
-      if (row.moto?.id) {
+      // Soft delete: cobranças e vistorias permanecem como histórico.
+      // Hard delete só por admin via banco para casos LGPD.
+      const { error } = await supabase
+        .from("contratos")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", row.id);
+      if (error) throw error;
+      // Libera a moto se ela estava reservada/alugada para este contrato.
+      if (row.moto?.id && row.status !== "encerrado") {
         await supabase.from("motos").update({ status: "disponivel" }).eq("id", row.moto.id);
       }
     },
     onSuccess: () => {
-      toast.success("Contrato excluído");
+      toast.success("Contrato arquivado");
       qc.invalidateQueries({ queryKey: ["contratos"] });
       qc.invalidateQueries({ queryKey: ["motos"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });

@@ -85,6 +85,7 @@ export type Database = {
           created_at: string | null;
           data_fim: string;
           data_inicio: string;
+          deleted_at: string | null;
           id: string;
           locatario_id: string;
           moto_id: string;
@@ -97,6 +98,7 @@ export type Database = {
           created_at?: string | null;
           data_fim: string;
           data_inicio: string;
+          deleted_at?: string | null;
           id?: string;
           locatario_id: string;
           moto_id: string;
@@ -109,6 +111,7 @@ export type Database = {
           created_at?: string | null;
           data_fim?: string;
           data_inicio?: string;
+          deleted_at?: string | null;
           id?: string;
           locatario_id?: string;
           moto_id?: string;
@@ -197,6 +200,7 @@ export type Database = {
           cnh_validade: string | null;
           cpf: string;
           created_at: string | null;
+          deleted_at: string | null;
           email: string | null;
           endereco: string | null;
           id: string;
@@ -210,6 +214,7 @@ export type Database = {
           cnh_validade?: string | null;
           cpf: string;
           created_at?: string | null;
+          deleted_at?: string | null;
           email?: string | null;
           endereco?: string | null;
           id?: string;
@@ -223,6 +228,7 @@ export type Database = {
           cnh_validade?: string | null;
           cpf?: string;
           created_at?: string | null;
+          deleted_at?: string | null;
           email?: string | null;
           endereco?: string | null;
           id?: string;
@@ -237,6 +243,7 @@ export type Database = {
           ano: number | null;
           chassi: string | null;
           created_at: string | null;
+          deleted_at: string | null;
           id: string;
           km_atual: number | null;
           marca_modelo: string;
@@ -248,6 +255,7 @@ export type Database = {
           ano?: number | null;
           chassi?: string | null;
           created_at?: string | null;
+          deleted_at?: string | null;
           id?: string;
           km_atual?: number | null;
           marca_modelo: string;
@@ -259,6 +267,7 @@ export type Database = {
           ano?: number | null;
           chassi?: string | null;
           created_at?: string | null;
+          deleted_at?: string | null;
           id?: string;
           km_atual?: number | null;
           marca_modelo?: string;
