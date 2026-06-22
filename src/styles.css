@@ -4,6 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Esconde a barra de rolagem mantendo o scroll funcional. */
+@utility scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /*
  * ZIPMOTOS — Operacional escuro
  * Paleta: preto/grafite com laranja ember (#e85d3a) como destaque.
