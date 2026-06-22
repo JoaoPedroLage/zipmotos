@@ -9,6 +9,8 @@ import type { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert, Tables } from "@/integrations/supabase/types";
 import { CNH_CATEGORIA_OPTIONS, locatarioSchema } from "@/lib/schemas";
+import { maskCpfCnpj, maskCnh, maskRg, maskTelefone } from "@/lib/masks";
+import { useSort, sortRows, SortHeader } from "@/components/sortable-table";
 import { FieldRHF } from "@/components/form-field-rhf";
 import {
   Select,
@@ -100,6 +102,14 @@ function LocatariosPage() {
     );
   });
 
+  const { sort, toggle } = useSort<"nome" | "cpf" | "cnh" | "telefone">();
+  const sorted = sortRows(filtered, sort, {
+    nome: (l) => l.nome,
+    cpf: (l) => l.cpf,
+    cnh: (l) => l.cnh_numero,
+    telefone: (l) => l.telefone,
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -129,19 +139,19 @@ function LocatariosPage() {
           {data?.length ? "Nenhum resultado para a busca." : "Nenhum locatário cadastrado."}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-lg border border-border scrollbar-hide">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
-                <th className="px-4 py-2 text-left">Nome</th>
-                <th className="px-4 py-2 text-left">CPF</th>
-                <th className="px-4 py-2 text-left">CNH</th>
-                <th className="px-4 py-2 text-left">Telefone</th>
+                <SortHeader label="Nome" sortKey="nome" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="CPF" sortKey="cpf" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="CNH" sortKey="cnh" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Telefone" sortKey="telefone" sort={sort} onSort={toggle} className="py-2" />
                 <th className="px-4 py-2 text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((l) => (
+              {sorted.map((l) => (
                 <tr key={l.id} className="border-t border-border hover:bg-muted/30">
                   <td className="px-4 py-2 font-medium">
                     <Link
@@ -281,15 +291,26 @@ function PagamentosLocatarioDialog({
   const statusVariant = (s: string) =>
     s === "pago" ? "default" : s === "atrasado" ? "destructive" : "secondary";
 
+  const { sort, toggle } = useSort<
+    "vencimento" | "moto" | "valor" | "status" | "pago"
+  >({ key: "vencimento", dir: "desc" });
+  const cobrancasSorted = sortRows(cobrancas, sort, {
+    vencimento: (c) => c.data_vencimento,
+    moto: (c) => motoPorContrato.get(c.contrato_id) ?? null,
+    valor: (c) => Number(c.valor),
+    status: (c) => c.status,
+    pago: (c) => c.data_pagamento,
+  });
+
   return (
     <Dialog open={!!locatario} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl md:max-w-4xl lg:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Pagamentos — {locatario?.nome}</DialogTitle>
           <DialogDescription>Cobranças de todos os contratos deste locatário.</DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-3 gap-3 text-sm">
+        <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
           <div className="rounded-md border border-border p-3">
             <div className="text-xs text-muted-foreground">Total</div>
             <div className="font-semibold">{fmt(total)}</div>
@@ -312,19 +333,19 @@ function PagamentosLocatarioDialog({
           </div>
         ) : (
           <div className="max-h-[50vh] overflow-auto rounded-md border border-border">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[640px] text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2 text-left">Vencimento</th>
-                  <th className="px-3 py-2 text-left">Moto</th>
-                  <th className="px-3 py-2 text-right">Valor</th>
-                  <th className="px-3 py-2 text-left">Status</th>
-                  <th className="px-3 py-2 text-left">Pago em</th>
+                  <SortHeader label="Vencimento" sortKey="vencimento" sort={sort} onSort={toggle} className="px-3 py-2" />
+                  <SortHeader label="Moto" sortKey="moto" sort={sort} onSort={toggle} className="px-3 py-2" />
+                  <SortHeader label="Valor" sortKey="valor" sort={sort} onSort={toggle} align="right" className="px-3 py-2" />
+                  <SortHeader label="Status" sortKey="status" sort={sort} onSort={toggle} className="px-3 py-2" />
+                  <SortHeader label="Pago em" sortKey="pago" sort={sort} onSort={toggle} className="px-3 py-2" />
                   <th className="px-3 py-2 text-right">Ação</th>
                 </tr>
               </thead>
               <tbody>
-                {cobrancas.map((c) => (
+                {cobrancasSorted.map((c) => (
                   <tr key={c.id} className="border-t border-border">
                     <td className="px-3 py-2">
                       {new Date(c.data_vencimento).toLocaleDateString("pt-BR")}
@@ -398,6 +419,7 @@ function LocatarioFormDialog({
     handleSubmit,
     reset,
     control,
+    setValue,
     formState: { errors },
   } = useForm<LocatarioFormInput>({
     resolver: zodResolver(locatarioSchema),
@@ -408,12 +430,12 @@ function LocatarioFormDialog({
     if (locatario) {
       reset({
         nome: locatario.nome,
-        cpf: locatario.cpf,
-        rg: locatario.rg ?? "",
-        cnh_numero: locatario.cnh_numero ?? "",
+        cpf: maskCpfCnpj(locatario.cpf, "CPF"),
+        rg: maskRg(locatario.rg ?? ""),
+        cnh_numero: maskCnh(locatario.cnh_numero ?? ""),
         cnh_categoria: (locatario.cnh_categoria as LocatarioFormInput["cnh_categoria"]) ?? null,
         cnh_validade: locatario.cnh_validade ?? "",
-        telefone: locatario.telefone ?? "",
+        telefone: maskTelefone(locatario.telefone ?? ""),
         email: locatario.email ?? "",
         endereco: locatario.endereco ?? "",
       });
@@ -455,7 +477,7 @@ function LocatarioFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl md:max-w-4xl lg:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{locatario ? `Editar — ${locatario.nome}` : "Novo locatário"}</DialogTitle>
           <DialogDescription>Dados pessoais, contratos e vistorias da pessoa.</DialogDescription>
@@ -465,13 +487,30 @@ function LocatarioFormDialog({
             <Input {...register("nome")} />
           </FieldRHF>
           <FieldRHF label="CPF *" error={errors.cpf?.message}>
-            <Input {...register("cpf")} placeholder="000.000.000-00" />
+            <Input
+              {...register("cpf", {
+                onChange: (e) => setValue("cpf", maskCpfCnpj(e.target.value, "CPF")),
+              })}
+              inputMode="numeric"
+              placeholder="000.000.000-00"
+            />
           </FieldRHF>
           <FieldRHF label="RG" error={errors.rg?.message}>
-            <Input {...register("rg")} />
+            <Input
+              {...register("rg", {
+                onChange: (e) => setValue("rg", maskRg(e.target.value)),
+              })}
+              placeholder="00.000.000-0"
+            />
           </FieldRHF>
           <FieldRHF label="CNH nº" error={errors.cnh_numero?.message}>
-            <Input {...register("cnh_numero")} />
+            <Input
+              {...register("cnh_numero", {
+                onChange: (e) => setValue("cnh_numero", maskCnh(e.target.value)),
+              })}
+              inputMode="numeric"
+              placeholder="Somente números"
+            />
           </FieldRHF>
           <FieldRHF label="Categoria CNH" error={errors.cnh_categoria?.message}>
             <Controller
@@ -500,7 +539,13 @@ function LocatarioFormDialog({
             <Input type="date" {...register("cnh_validade")} />
           </FieldRHF>
           <FieldRHF label="Telefone *" error={errors.telefone?.message}>
-            <Input {...register("telefone")} />
+            <Input
+              {...register("telefone", {
+                onChange: (e) => setValue("telefone", maskTelefone(e.target.value)),
+              })}
+              inputMode="tel"
+              placeholder="(00) 00000-0000"
+            />
           </FieldRHF>
           <FieldRHF label="E-mail" className="sm:col-span-2" error={errors.email?.message}>
             <Input type="email" {...register("email")} />
