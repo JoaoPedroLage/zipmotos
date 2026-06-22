@@ -41,6 +41,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSort, sortRows, SortHeader } from "@/components/sortable-table";
 
 export const Route = createFileRoute("/_authenticated/contratos")({
   component: ContratosPage,
@@ -119,6 +120,17 @@ function ContratosPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const { sort, toggle } = useSort<
+    "locatario" | "moto" | "periodo" | "semanal" | "status"
+  >();
+  const sorted = sortRows(data ?? [], sort, {
+    locatario: (c) => c.locatario?.nome ?? null,
+    moto: (c) => c.moto?.placa ?? null,
+    periodo: (c) => c.data_inicio,
+    semanal: (c) => Number(c.valor_semanal),
+    status: (c) => STATUS_LABEL[c.status] ?? c.status,
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -141,20 +153,20 @@ function ContratosPage() {
           Nenhum contrato. Clique em “Novo contrato” para começar.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-lg border border-border scrollbar-hide">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
-                <th className="px-4 py-2 text-left">Locatário</th>
-                <th className="px-4 py-2 text-left">Moto</th>
-                <th className="px-4 py-2 text-left">Período</th>
-                <th className="px-4 py-2 text-left">Semanal</th>
-                <th className="px-4 py-2 text-left">Status</th>
+                <SortHeader label="Locatário" sortKey="locatario" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Moto" sortKey="moto" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Período" sortKey="periodo" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Semanal" sortKey="semanal" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Status" sortKey="status" sort={sort} onSort={toggle} className="py-2" />
                 <th className="px-4 py-2 text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
-              {data.map((c) => (
+              {sorted.map((c) => (
                 <tr key={c.id} className="border-t border-border">
                   <td className="px-4 py-2">
                     <div className="font-medium">{c.locatario?.nome ?? "—"}</div>
@@ -392,7 +404,7 @@ export function NovoContratoDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl md:max-w-3xl lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Novo contrato</DialogTitle>
           <DialogDescription>As cobranças semanais são geradas automaticamente.</DialogDescription>
@@ -571,13 +583,24 @@ function ContratoDetailDialog({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const { sort, toggle } = useSort<"vencimento" | "valor" | "status">({
+    key: "vencimento",
+    dir: "asc",
+  });
+
   if (!contrato) return null;
 
   const isOverdue = (c: Cobranca) => c.status === "aguardando" && c.data_vencimento < todayISO();
+  const cobrancasSorted = sortRows(cobrancas ?? [], sort, {
+    vencimento: (c) => c.data_vencimento,
+    valor: (c) => Number(c.valor),
+    status: (c) =>
+      c.status === "pago" ? "pago" : isOverdue(c) ? "atrasada" : "aguardando",
+  });
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl md:max-w-3xl lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Contrato</DialogTitle>
           <DialogDescription>
@@ -622,14 +645,14 @@ function ContratoDetailDialog({
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 text-left">Vencimento</th>
-                    <th className="px-3 py-2 text-left">Valor</th>
-                    <th className="px-3 py-2 text-left">Status</th>
+                    <SortHeader label="Vencimento" sortKey="vencimento" sort={sort} onSort={toggle} className="px-3 py-2" />
+                    <SortHeader label="Valor" sortKey="valor" sort={sort} onSort={toggle} className="px-3 py-2" />
+                    <SortHeader label="Status" sortKey="status" sort={sort} onSort={toggle} className="px-3 py-2" />
                     <th className="px-3 py-2 text-right">Ação</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {cobrancas.map((c) => (
+                  {cobrancasSorted.map((c) => (
                     <tr key={c.id} className="border-t border-border">
                       <td className="px-3 py-2">{fmtDate(c.data_vencimento)}</td>
                       <td className="px-3 py-2">{fmtBRL(c.valor)}</td>
