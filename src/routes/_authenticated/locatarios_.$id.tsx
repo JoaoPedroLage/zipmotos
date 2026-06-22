@@ -10,17 +10,46 @@ import {
   Trash2,
   Eye,
   Download,
+  Loader2,
+  Search,
+  Check,
+  IdCard,
+  Car,
+  Phone,
+  MapPin,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert, Tables } from "@/integrations/supabase/types";
 import { generateContratoPDF } from "@/lib/contrato-pdf";
 import { exportLocatarioData } from "@/lib/lgpd.functions";
+import { CNH_CATEGORIA_OPTIONS } from "@/lib/schemas";
+import { cn } from "@/lib/utils";
+import { useSort, sortRows, SortHeader } from "@/components/sortable-table";
+import {
+  maskCpfCnpj,
+  maskCnh,
+  maskCep,
+  maskRg,
+  maskTelefone,
+  tipoDocumento,
+  buscarCep,
+  composeEndereco,
+  onlyDigits,
+} from "@/lib/masks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
@@ -44,11 +73,45 @@ type Vistoria = Tables<"vistorias">;
 type ContratoComRel = Tables<"contratos"> & {
   moto: Pick<Tables<"motos">, "id" | "placa" | "marca_modelo"> | null;
   vistorias:
-    | (Pick<Vistoria, "id" | "tipo" | "data" | "km"> & {
+    | (Pick<
+        Vistoria,
+        | "id"
+        | "tipo"
+        | "data"
+        | "km"
+        | "pneus_ok"
+        | "freios_ok"
+        | "carenagem_ok"
+        | "retrovisores_ok"
+        | "farol_ok"
+        | "painel_ok"
+        | "banco_ok"
+      > & {
         nivel_combustivel: string | null;
       })[]
     | null;
 };
+
+/** Itens do checklist de vistoria (devem estar todos marcados p/ "completo"). */
+const CHECKLIST_KEYS = [
+  "pneus_ok",
+  "freios_ok",
+  "carenagem_ok",
+  "retrovisores_ok",
+  "farol_ok",
+  "painel_ok",
+  "banco_ok",
+] as const;
+
+/** Contrato "em aberto" (ainda não encerrado/rescindido). */
+const STATUS_ABERTO = ["pendente_vistoria", "ativo"];
+
+/** true se o contrato tem ao menos uma vistoria de entrega com checklist completo. */
+function temEntregaCompleta(c: ContratoComRel): boolean {
+  return (c.vistorias ?? []).some(
+    (v) => v.tipo === "entrega" && CHECKLIST_KEYS.every((k) => v[k] === true),
+  );
+}
 
 const STATUS_LABEL: Record<string, string> = {
   pendente_vistoria: "Pendente vistoria",
@@ -156,7 +219,7 @@ function LocatarioDetailPage() {
             {locatario.nome}
           </h1>
           <p className="text-sm text-muted-foreground font-mono">
-            CPF {locatario.cpf}
+            {tipoDocumento(locatario.cpf) ?? "CPF"} {maskCpfCnpj(locatario.cpf)}
           </p>
         </div>
         <div className="flex gap-2">
@@ -252,8 +315,11 @@ function LocatarioDetailPage() {
 /* Aba Dados                                                           */
 /* ------------------------------------------------------------------ */
 
+type DocTipo = "CPF" | "CNPJ";
+
 type FormState = {
   nome: string;
+  docTipo: DocTipo;
   cpf: string;
   rg: string;
   cnh_numero: string;
@@ -261,53 +327,125 @@ type FormState = {
   cnh_validade: string;
   telefone: string;
   email: string;
-  endereco: string;
+  // endereço estruturado
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
 };
+
+function initForm(l: Locatario): FormState {
+  const temEstruturado = !!(
+    l.cep || l.logradouro || l.cidade || l.bairro || l.numero || l.uf
+  );
+  const docTipo: DocTipo = tipoDocumento(l.cpf) === "CNPJ" ? "CNPJ" : "CPF";
+  return {
+    nome: l.nome,
+    docTipo,
+    cpf: maskCpfCnpj(l.cpf, docTipo),
+    rg: maskRg(l.rg ?? ""),
+    cnh_numero: maskCnh(l.cnh_numero ?? ""),
+    cnh_categoria: l.cnh_categoria ?? "",
+    cnh_validade: l.cnh_validade ?? "",
+    telefone: maskTelefone(l.telefone ?? ""),
+    email: l.email ?? "",
+    cep: l.cep ?? "",
+    // Linhas antigas só têm `endereco` em texto livre: traz para logradouro
+    // para não perder o dado e permitir reestruturar.
+    logradouro: l.logradouro ?? (temEstruturado ? "" : (l.endereco ?? "")),
+    numero: l.numero ?? "",
+    complemento: l.complemento ?? "",
+    bairro: l.bairro ?? "",
+    cidade: l.cidade ?? "",
+    uf: l.uf ?? "",
+  };
+}
 
 function DadosTab({ locatario }: { locatario: Locatario }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState<FormState>(() => ({
-    nome: locatario.nome,
-    cpf: locatario.cpf,
-    rg: locatario.rg ?? "",
-    cnh_numero: locatario.cnh_numero ?? "",
-    cnh_categoria: locatario.cnh_categoria ?? "",
-    cnh_validade: locatario.cnh_validade ?? "",
-    telefone: locatario.telefone ?? "",
-    email: locatario.email ?? "",
-    endereco: locatario.endereco ?? "",
-  }));
+  const [form, setForm] = useState<FormState>(() => initForm(locatario));
+  const [semCep, setSemCep] = useState<boolean>(
+    () => !!(locatario.logradouro || locatario.cidade) && !locatario.cep,
+  );
+  const [buscandoCep, setBuscandoCep] = useState(false);
 
   useEffect(() => {
-    setForm({
-      nome: locatario.nome,
-      cpf: locatario.cpf,
-      rg: locatario.rg ?? "",
-      cnh_numero: locatario.cnh_numero ?? "",
-      cnh_categoria: locatario.cnh_categoria ?? "",
-      cnh_validade: locatario.cnh_validade ?? "",
-      telefone: locatario.telefone ?? "",
-      email: locatario.email ?? "",
-      endereco: locatario.endereco ?? "",
-    });
+    setForm(initForm(locatario));
+    setSemCep(!!(locatario.logradouro || locatario.cidade) && !locatario.cep);
   }, [locatario]);
+
+  function setDocumento(raw: string) {
+    // Autodetecção: ao passar de 11 dígitos, promove para CNPJ.
+    const tipo: DocTipo = onlyDigits(raw).length > 11 ? "CNPJ" : form.docTipo;
+    setForm((f) => ({ ...f, docTipo: tipo, cpf: maskCpfCnpj(raw, tipo) }));
+  }
+
+  function setDocTipo(tipo: DocTipo) {
+    setForm((f) => ({ ...f, docTipo: tipo, cpf: maskCpfCnpj(f.cpf, tipo) }));
+  }
+
+  async function handleBuscarCep(cepArg?: string) {
+    const cepValor = cepArg ?? form.cep;
+    if (onlyDigits(cepValor).length !== 8) {
+      toast.error("Informe um CEP com 8 dígitos");
+      return;
+    }
+    try {
+      setBuscandoCep(true);
+      const r = await buscarCep(cepValor);
+      setForm((f) => ({
+        ...f,
+        logradouro: r.logradouro || f.logradouro,
+        bairro: r.bairro || f.bairro,
+        cidade: r.cidade || f.cidade,
+        uf: r.uf || f.uf,
+      }));
+      toast.success("Endereço preenchido pelo CEP");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBuscandoCep(false);
+    }
+  }
 
   const save = useMutation({
     mutationFn: async () => {
+      const docDigits = onlyDigits(form.cpf);
+      if (!form.nome.trim()) throw new Error("Nome é obrigatório");
+      if (docDigits.length !== 11 && docDigits.length !== 14) {
+        throw new Error("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido");
+      }
+      const cepFinal = semCep ? "" : form.cep;
       const payload: TablesInsert<"locatarios"> = {
         nome: form.nome.trim(),
-        cpf: form.cpf.trim(),
+        cpf: maskCpfCnpj(form.cpf),
         rg: form.rg.trim() || null,
-        cnh_numero: form.cnh_numero.trim() || null,
+        cnh_numero: maskCnh(form.cnh_numero) || null,
         cnh_categoria: form.cnh_categoria.trim() || null,
         cnh_validade: form.cnh_validade || null,
         telefone: form.telefone.trim() || null,
         email: form.email.trim() || null,
-        endereco: form.endereco.trim() || null,
+        cep: onlyDigits(cepFinal) ? maskCep(cepFinal) : null,
+        logradouro: form.logradouro.trim() || null,
+        numero: form.numero.trim() || null,
+        complemento: form.complemento.trim() || null,
+        bairro: form.bairro.trim() || null,
+        cidade: form.cidade.trim() || null,
+        uf: form.uf.trim().toUpperCase() || null,
+        endereco:
+          composeEndereco({
+            logradouro: form.logradouro,
+            numero: form.numero,
+            complemento: form.complemento,
+            bairro: form.bairro,
+            cidade: form.cidade,
+            uf: form.uf,
+            cep: cepFinal,
+          }) || null,
       };
-      if (!payload.nome || !payload.cpf) {
-        throw new Error("Nome e CPF são obrigatórios");
-      }
       const { error } = await supabase
         .from("locatarios")
         .update(payload)
@@ -328,73 +466,321 @@ function DadosTab({ locatario }: { locatario: Locatario }) {
         e.preventDefault();
         save.mutate();
       }}
-      className="grid gap-4 rounded-lg border border-border p-5 sm:grid-cols-2"
+      className="space-y-5"
     >
-      <Field label="Nome *" className="sm:col-span-2">
-        <Input
-          value={form.nome}
-          onChange={(e) => setForm({ ...form, nome: e.target.value })}
-          required
-        />
-      </Field>
-      <Field label="CPF *">
-        <Input
-          value={form.cpf}
-          onChange={(e) => setForm({ ...form, cpf: e.target.value })}
-          required
-        />
-      </Field>
-      <Field label="RG">
-        <Input
-          value={form.rg}
-          onChange={(e) => setForm({ ...form, rg: e.target.value })}
-        />
-      </Field>
-      <Field label="CNH nº">
-        <Input
-          value={form.cnh_numero}
-          onChange={(e) => setForm({ ...form, cnh_numero: e.target.value })}
-        />
-      </Field>
-      <Field label="Categoria CNH">
-        <Input
-          value={form.cnh_categoria}
-          maxLength={4}
-          onChange={(e) => setForm({ ...form, cnh_categoria: e.target.value })}
-        />
-      </Field>
-      <Field label="Validade CNH">
-        <Input
-          type="date"
-          value={form.cnh_validade}
-          onChange={(e) => setForm({ ...form, cnh_validade: e.target.value })}
-        />
-      </Field>
-      <Field label="Telefone">
-        <Input
-          value={form.telefone}
-          onChange={(e) => setForm({ ...form, telefone: e.target.value })}
-        />
-      </Field>
-      <Field label="E-mail" className="sm:col-span-2">
-        <Input
-          type="email"
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-        />
-      </Field>
-      <Field label="Endereço" className="sm:col-span-2">
-        <Input
-          value={form.endereco}
-          onChange={(e) => setForm({ ...form, endereco: e.target.value })}
-        />
-      </Field>
-      <div className="sm:col-span-2 flex justify-end">
+      {/* Identificação */}
+      <Section icon={IdCard} title="Identificação">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nome *" className="sm:col-span-2">
+            <Input
+              value={form.nome}
+              onChange={(e) => setForm({ ...form, nome: e.target.value })}
+              required
+            />
+          </Field>
+          <DocumentoField
+            value={form.cpf}
+            tipo={form.docTipo}
+            onChange={setDocumento}
+            onTipoChange={setDocTipo}
+          />
+          <Field label="RG" className="sm:col-span-2">
+            <Input
+              value={form.rg}
+              placeholder="00.000.000-0"
+              onChange={(e) => setForm({ ...form, rg: maskRg(e.target.value) })}
+            />
+          </Field>
+        </div>
+      </Section>
+
+      {/* Habilitação */}
+      <Section icon={Car} title="Habilitação (CNH)">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="CNH nº">
+            <Input
+              inputMode="numeric"
+              value={form.cnh_numero}
+              placeholder="Somente números"
+              onChange={(e) =>
+                setForm({ ...form, cnh_numero: maskCnh(e.target.value) })
+              }
+            />
+          </Field>
+          <Field label="Categoria">
+            <Select
+              value={form.cnh_categoria || "__none"}
+              onValueChange={(v) =>
+                setForm({ ...form, cnh_categoria: v === "__none" ? "" : v })
+              }
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none">Nenhuma</SelectItem>
+                {CNH_CATEGORIA_OPTIONS.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Validade">
+            <Input
+              type="date"
+              value={form.cnh_validade}
+              onChange={(e) =>
+                setForm({ ...form, cnh_validade: e.target.value })
+              }
+            />
+          </Field>
+        </div>
+      </Section>
+
+      {/* Contato */}
+      <Section icon={Phone} title="Contato">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Telefone">
+            <Input
+              inputMode="tel"
+              value={form.telefone}
+              placeholder="(00) 00000-0000"
+              onChange={(e) =>
+                setForm({ ...form, telefone: maskTelefone(e.target.value) })
+              }
+            />
+          </Field>
+          <Field label="E-mail">
+            <Input
+              type="email"
+              autoComplete="email"
+              value={form.email}
+              placeholder="nome@exemplo.com"
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+          </Field>
+        </div>
+      </Section>
+
+      {/* Endereço */}
+      <Section
+        icon={MapPin}
+        title="Endereço"
+        action={
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox
+              checked={semCep}
+              onCheckedChange={(c) => setSemCep(c === true)}
+            />
+            Não tem CEP oficial
+          </label>
+        }
+      >
+        {!semCep && (
+          <Field label="CEP" className="mb-4">
+            <div className="flex gap-2">
+              <Input
+                inputMode="numeric"
+                value={form.cep}
+                placeholder="00000-000"
+                className="max-w-[160px]"
+                onChange={(e) => {
+                  const masked = maskCep(e.target.value);
+                  const antes = onlyDigits(form.cep).length;
+                  const depois = onlyDigits(masked).length;
+                  setForm((f) => ({ ...f, cep: masked }));
+                  if (depois === 8 && antes < 8) void handleBuscarCep(masked);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleBuscarCep();
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleBuscarCep()}
+                disabled={buscandoCep}
+              >
+                {buscandoCep ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Search className="h-4 w-4" />
+                )}
+                <span className="ml-2">Buscar</span>
+              </Button>
+            </div>
+          </Field>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-6">
+          <Field label="Logradouro" className="sm:col-span-4">
+            <Input
+              value={form.logradouro}
+              placeholder="Rua / Av. ..."
+              onChange={(e) => setForm({ ...form, logradouro: e.target.value })}
+            />
+          </Field>
+          <Field label="Número" className="sm:col-span-2">
+            <Input
+              value={form.numero}
+              placeholder="Nº (ou S/N)"
+              onChange={(e) => setForm({ ...form, numero: e.target.value })}
+            />
+          </Field>
+          <Field label="Complemento" className="sm:col-span-3">
+            <Input
+              value={form.complemento}
+              placeholder="Apto, bloco..."
+              onChange={(e) => setForm({ ...form, complemento: e.target.value })}
+            />
+          </Field>
+          <Field label="Bairro" className="sm:col-span-3">
+            <Input
+              value={form.bairro}
+              onChange={(e) => setForm({ ...form, bairro: e.target.value })}
+            />
+          </Field>
+          <Field label="Cidade" className="sm:col-span-4">
+            <Input
+              value={form.cidade}
+              onChange={(e) => setForm({ ...form, cidade: e.target.value })}
+            />
+          </Field>
+          <Field label="UF" className="sm:col-span-2">
+            <Input
+              value={form.uf}
+              maxLength={2}
+              placeholder="UF"
+              onChange={(e) =>
+                setForm({ ...form, uf: e.target.value.toUpperCase() })
+              }
+            />
+          </Field>
+        </div>
+
+        {semCep && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Endereço sem CEP oficial — preencha os campos manualmente.
+          </p>
+        )}
+      </Section>
+
+      <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
         <Button type="submit" disabled={save.isPending}>
           {save.isPending ? "Salvando..." : "Salvar alterações"}
         </Button>
       </div>
     </form>
+  );
+}
+
+/* ---- Campo de documento (CPF/CNPJ) com indicador de tipo e validade ---- */
+
+function DocumentoField({
+  value,
+  tipo,
+  onChange,
+  onTipoChange,
+}: {
+  value: string;
+  tipo: DocTipo;
+  onChange: (v: string) => void;
+  onTipoChange: (t: DocTipo) => void;
+}) {
+  const digits = onlyDigits(value).length;
+  const max = tipo === "CPF" ? 11 : 14;
+  const completo = digits === max;
+  return (
+    <div className="space-y-1.5 sm:col-span-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label className="text-xs text-muted-foreground">Documento *</Label>
+        <div
+          role="group"
+          aria-label="Tipo de documento"
+          className="inline-flex rounded-md border border-border p-0.5"
+        >
+          {(["CPF", "CNPJ"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => onTipoChange(t)}
+              aria-pressed={tipo === t}
+              className={cn(
+                "rounded px-2.5 py-0.5 text-xs font-medium transition-colors",
+                tipo === t
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="relative">
+        <Input
+          inputMode="numeric"
+          value={value}
+          placeholder={tipo === "CPF" ? "000.000.000-00" : "00.000.000/0000-00"}
+          onChange={(e) => onChange(e.target.value)}
+          required
+          aria-invalid={digits > 0 && !completo}
+          className={cn(
+            "pr-9",
+            completo && "border-emerald-500/60 focus-visible:ring-emerald-500/20",
+          )}
+        />
+        {completo && (
+          <Check className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-500" />
+        )}
+      </div>
+      <p
+        className={cn(
+          "text-xs",
+          completo
+            ? "text-emerald-600 dark:text-emerald-500"
+            : "text-muted-foreground",
+        )}
+      >
+        {digits === 0
+          ? "Digite o documento — detectamos CPF ou CNPJ automaticamente."
+          : completo
+            ? `${tipo} válido`
+            : `${digits}/${max} dígitos`}
+      </p>
+    </div>
+  );
+}
+
+/* ---- Seção do formulário ---- */
+
+function Section({
+  icon: Icon,
+  title,
+  action,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-4 rounded-lg border border-border p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Icon className="h-4 w-4 text-muted-foreground" />
+          <h3 className="text-sm font-medium">{title}</h3>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -412,7 +798,7 @@ function ContratosTab({ locatarioId }: { locatarioId: string }) {
       const { data, error } = await supabase
         .from("contratos")
         .select(
-          "*, moto:motos(id, placa, marca_modelo), vistorias:vistorias(id, tipo, data, km, nivel_combustivel)",
+          "*, moto:motos(id, placa, marca_modelo), vistorias:vistorias(id, tipo, data, km, nivel_combustivel, pneus_ok, freios_ok, carenagem_ok, retrovisores_ok, farol_ok, painel_ok, banco_ok)",
         )
         .eq("locatario_id", locatarioId)
         .order("created_at", { ascending: false });
@@ -421,16 +807,42 @@ function ContratosTab({ locatarioId }: { locatarioId: string }) {
     },
   });
 
+  // Contratos em aberto cuja vistoria de entrega ainda não tem checklist completo.
+  const contratosPendentes = (data ?? []).filter(
+    (c) => STATUS_ABERTO.includes(c.status) && !temEntregaCompleta(c),
+  );
+  const podeNovoContrato = !isLoading && contratosPendentes.length === 0;
+  const motivoBloqueio = contratosPendentes
+    .map((c) => c.moto?.placa)
+    .filter(Boolean)
+    .join(", ");
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          Locações desta pessoa.
-        </p>
-        <Button size="sm" onClick={() => setNovo(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Novo contrato
-        </Button>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Locações desta pessoa.</p>
+        <div className="flex flex-col items-end gap-1.5">
+          <Button
+            size="sm"
+            onClick={() => setNovo(true)}
+            disabled={!podeNovoContrato}
+            title={
+              podeNovoContrato
+                ? undefined
+                : "Conclua a vistoria de entrega (checklist completo) dos contratos em aberto."
+            }
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Novo contrato
+          </Button>
+          {!isLoading && !podeNovoContrato && (
+            <p className="max-w-[260px] text-right text-xs text-amber-600 dark:text-amber-500">
+              Conclua a vistoria de entrega com o checklist completo
+              {motivoBloqueio ? ` (${motivoBloqueio})` : ""} para liberar um novo
+              contrato.
+            </p>
+          )}
+        </div>
       </div>
 
       {isLoading ? (
@@ -544,6 +956,17 @@ function VistoriasTab({ locatarioId }: { locatarioId: string }) {
     (c.vistorias ?? []).map((v) => ({ ...v, contrato_id: c.id, moto: c.moto })),
   );
 
+  const { sort, toggle } = useSort<
+    "tipo" | "data" | "moto" | "km" | "combustivel"
+  >({ key: "data", dir: "desc" });
+  const flatSorted = sortRows(flat, sort, {
+    tipo: (v) => v.tipo,
+    data: (v) => v.data,
+    moto: (v) => v.moto?.placa ?? null,
+    km: (v) => v.km,
+    combustivel: (v) => v.nivel_combustivel,
+  });
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -569,20 +992,20 @@ function VistoriasTab({ locatarioId }: { locatarioId: string }) {
           Nenhuma vistoria registrada.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-lg border border-border scrollbar-hide">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
-                <th className="px-4 py-2 text-left">Tipo</th>
-                <th className="px-4 py-2 text-left">Data</th>
-                <th className="px-4 py-2 text-left">Moto</th>
-                <th className="px-4 py-2 text-left">KM</th>
-                <th className="px-4 py-2 text-left">Combustível</th>
-                <th className="px-4 py-2 w-10" />
+                <SortHeader label="Tipo" sortKey="tipo" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Data" sortKey="data" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Moto" sortKey="moto" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="KM" sortKey="km" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Combustível" sortKey="combustivel" sort={sort} onSort={toggle} className="py-2" />
+                <th className="w-10 px-4 py-2" />
               </tr>
             </thead>
             <tbody>
-              {flat.map((v) => (
+              {flatSorted.map((v) => (
                 <tr key={v.id} className="border-t border-border">
                   <td className="px-4 py-2">
                     <Badge variant="outline">
@@ -633,7 +1056,7 @@ function Field({
   children,
   className = "",
 }: {
-  label: string;
+  label: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
