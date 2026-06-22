@@ -40,8 +40,8 @@ const DialogContent = React.forwardRef<
       className={cn(
         // Mobile: ocupa a tela inteira (folha). Desktop: centralizado com max-w.
         "fixed z-50 grid gap-4 border bg-background p-4 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-        "inset-0 w-full h-[100dvh] max-h-[100dvh] overflow-y-auto",
-        "sm:inset-auto sm:left-[50%] sm:top-[50%] sm:h-auto sm:max-h-[90vh] sm:w-full sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:p-6 sm:overflow-visible",
+        "inset-0 w-full h-[100dvh] max-h-[100dvh] overflow-y-auto scrollbar-hide",
+        "sm:inset-auto sm:left-[50%] sm:top-[50%] sm:h-auto sm:max-h-[90vh] sm:w-full sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-lg sm:p-6 sm:overflow-y-auto",
         "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         className,
       )}
