@@ -39,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSort, sortRows, SortHeader } from "@/components/sortable-table";
 
 export const Route = createFileRoute("/_authenticated/motos")({
   component: MotosPage,
@@ -90,6 +91,17 @@ function MotosPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const { sort, toggle } = useSort<
+    "placa" | "marca_modelo" | "ano" | "km" | "status"
+  >();
+  const sorted = sortRows(data ?? [], sort, {
+    placa: (m) => m.placa,
+    marca_modelo: (m) => m.marca_modelo,
+    ano: (m) => m.ano,
+    km: (m) => m.km_atual,
+    status: (m) => STATUS_LABEL[m.status] ?? m.status,
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -112,20 +124,20 @@ function MotosPage() {
           Nenhuma moto cadastrada. Clique em “Nova moto” para começar.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="overflow-x-auto rounded-lg border border-border scrollbar-hide">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr>
-                <th className="px-4 py-2 text-left">Placa</th>
-                <th className="px-4 py-2 text-left">Marca/Modelo</th>
-                <th className="px-4 py-2 text-left">Ano</th>
-                <th className="px-4 py-2 text-left">KM</th>
-                <th className="px-4 py-2 text-left">Status</th>
+                <SortHeader label="Placa" sortKey="placa" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Marca/Modelo" sortKey="marca_modelo" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Ano" sortKey="ano" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="KM" sortKey="km" sort={sort} onSort={toggle} className="py-2" />
+                <SortHeader label="Status" sortKey="status" sort={sort} onSort={toggle} className="py-2" />
                 <th className="px-4 py-2 text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
-              {data.map((m) => (
+              {sorted.map((m) => (
                 <tr key={m.id} className="border-t border-border">
                   <td className="px-4 py-2 font-mono">{m.placa}</td>
                   <td className="px-4 py-2">{m.marca_modelo}</td>
@@ -263,7 +275,7 @@ function MotoFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg md:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{moto ? "Editar moto" : "Nova moto"}</DialogTitle>
           <DialogDescription>Informações do veículo da frota.</DialogDescription>
