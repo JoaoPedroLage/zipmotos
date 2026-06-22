@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { assertArquivoImagemValido } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import { useSort, sortRows, SortHeader } from "@/components/sortable-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -142,6 +143,18 @@ function VistoriasPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const { sort, toggle } = useSort<
+    "data" | "tipo" | "moto" | "locatario" | "km" | "ciencia"
+  >({ key: "data", dir: "desc" });
+  const sorted = sortRows(vistorias ?? [], sort, {
+    data: (v) => v.data,
+    tipo: (v) => TIPO_LABEL[v.tipo] ?? v.tipo,
+    moto: (v) => v.contrato?.moto?.placa ?? null,
+    locatario: (v) => v.contrato?.locatario?.nome ?? null,
+    km: (v) => v.km,
+    ciencia: (v) => (v.ciencia_locatario ? 1 : 0),
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -169,21 +182,21 @@ function VistoriasPage() {
             <p>Nenhuma vistoria registrada ainda.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto scrollbar-hide">
             <table className="w-full text-sm">
-              <thead className="border-b border-border bg-muted/30 text-left text-xs uppercase text-muted-foreground">
+              <thead className="border-b border-border bg-muted/30 text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Data</th>
-                  <th className="px-4 py-3">Tipo</th>
-                  <th className="px-4 py-3">Moto</th>
-                  <th className="px-4 py-3">Locatário</th>
-                  <th className="px-4 py-3">KM</th>
-                  <th className="px-4 py-3">Ciência</th>
+                  <SortHeader label="Data" sortKey="data" sort={sort} onSort={toggle} />
+                  <SortHeader label="Tipo" sortKey="tipo" sort={sort} onSort={toggle} />
+                  <SortHeader label="Moto" sortKey="moto" sort={sort} onSort={toggle} />
+                  <SortHeader label="Locatário" sortKey="locatario" sort={sort} onSort={toggle} />
+                  <SortHeader label="KM" sortKey="km" sort={sort} onSort={toggle} />
+                  <SortHeader label="Ciência" sortKey="ciencia" sort={sort} onSort={toggle} />
                   <th className="px-4 py-3"></th>
                 </tr>
               </thead>
               <tbody>
-                {vistorias.map((v) => (
+                {sorted.map((v) => (
                   <tr key={v.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3">{fmtDate(v.data)}</td>
                     <td className="px-4 py-3">
@@ -461,15 +474,15 @@ export function NovaVistoriaDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl md:max-w-3xl lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Nova vistoria</DialogTitle>
           <DialogDescription>Checklist e fotos do estado da moto.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
               <Label>Contrato</Label>
               <Select value={contratoId} onValueChange={setContratoId}>
                 <SelectTrigger>
@@ -537,7 +550,7 @@ export function NovaVistoriaDialog({
 
           <div className="space-y-2 rounded-md border border-border p-3">
             <p className="text-sm font-medium">Checklist</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
               {CHECKLIST.map((item) => (
                 <label
                   key={item.key as string}
@@ -571,7 +584,7 @@ export function NovaVistoriaDialog({
                 {FOTOS_PREDEF.filter((f) => fotosPredef[f.key]).length}/{FOTOS_PREDEF.length}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {FOTOS_PREDEF.map((f) => {
                 const file = fotosPredef[f.key];
                 const done = !!file;
@@ -715,7 +728,7 @@ export function VistoriaDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl md:max-w-3xl lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Vistoria {vistoria && TIPO_LABEL[vistoria.tipo]}</DialogTitle>
           <DialogDescription>
