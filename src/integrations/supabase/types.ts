@@ -237,46 +237,67 @@ export type Database = {
       }
       locatarios: {
         Row: {
+          bairro: string | null
+          cep: string | null
+          cidade: string | null
           cnh_categoria: string | null
           cnh_numero: string | null
           cnh_validade: string | null
+          complemento: string | null
           cpf: string
           created_at: string | null
           deleted_at: string | null
           email: string | null
           endereco: string | null
           id: string
+          logradouro: string | null
           nome: string
+          numero: string | null
           rg: string | null
           telefone: string | null
+          uf: string | null
         }
         Insert: {
+          bairro?: string | null
+          cep?: string | null
+          cidade?: string | null
           cnh_categoria?: string | null
           cnh_numero?: string | null
           cnh_validade?: string | null
+          complemento?: string | null
           cpf: string
           created_at?: string | null
           deleted_at?: string | null
           email?: string | null
           endereco?: string | null
           id?: string
+          logradouro?: string | null
           nome: string
+          numero?: string | null
           rg?: string | null
           telefone?: string | null
+          uf?: string | null
         }
         Update: {
+          bairro?: string | null
+          cep?: string | null
+          cidade?: string | null
           cnh_categoria?: string | null
           cnh_numero?: string | null
           cnh_validade?: string | null
+          complemento?: string | null
           cpf?: string
           created_at?: string | null
           deleted_at?: string | null
           email?: string | null
           endereco?: string | null
           id?: string
+          logradouro?: string | null
           nome?: string
+          numero?: string | null
           rg?: string | null
           telefone?: string | null
+          uf?: string | null
         }
         Relationships: []
       }
